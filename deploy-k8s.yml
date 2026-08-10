@@ -1,0 +1,364 @@
+---
+# ==============================================================================
+# FASE 0: VERIFICA DI CONNETTIVITÀ E SICUREZZA SSH (BLOCCANTE)
+# ==============================================================================
+- name: Controllo preliminare della connessione SSH verso tutti i nodi
+  hosts: all
+  gather_facts: no  
+  any_errors_fatal: true 
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Test di connessione SSH (Ping)
+      ping:
+      register: ssh_ping
+
+    - name: Mostra stato connessione riuscita
+      debug:
+        msg: "CONNESSO CON SUCCESSO -> {{ inventory_hostname }} (IP: {{ ansible_host }})"
+
+# ==============================================================================
+# FASE 1: PREPARAZIONE DI TUTTI I NODI (OTTIMIZZATO UBUNTU 24.04)
+# ==============================================================================
+- name: Configurazione del Sistema Operativo e dei Prerequisiti
+  hosts: all
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Disabilitare la swap immediatamente
+      command: swapoff -a
+      changed_when: false
+
+    - name: Rimuovere la swap da /etc/fstab
+      replace:
+        path: /etc/fstab
+        regexp: '^([^#].*?\sswap\s+.*)$'
+        replace: '# \1'
+
+    - name: Caricare i moduli del kernel necessari
+      modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - overlay
+        - br_netfilter
+
+    - name: Configurare i moduli per il caricamento al boot
+      copy:
+        content: |
+          overlay
+          br_netfilter
+        dest: /etc/modules-load.d/k8s.conf
+
+    - name: Configurare i parametri sysctl per il networking
+      sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-kubernetes-cri.conf
+        state: present
+        reload: true
+      loop:
+        - { key: 'net.bridge.bridge-nf-call-iptables', value: '1' }
+        - { key: 'net.ipv4.ip_forward', value: '1' }
+        - { key: 'net.bridge.bridge-nf-call-ip6tables', value: '1' }
+
+    - name: RISOLUZIONE DNS - Mappatura locale per impedire chiamate esterne a "kubernetes"
+      lineinfile:
+        path: /etc/hosts
+        line: "127.0.0.1 kubernetes"
+        state: present
+
+    - name: Installare conntrack, socat e altri prerequisiti di sistema
+      apt:
+        name: [apt-transport-https, ca-certificates, curl, gpg, conntrack, socat]
+        state: present
+        update_cache: true
+
+    - name: Installare containerd
+      apt:
+        name: containerd
+        state: present
+
+    - name: Rimuovere vecchio config.toml per rigenerarlo pulito
+      file:
+        path: /etc/containerd/config.toml
+        state: absent
+
+    - name: Generare nuovo config.toml di default
+      shell: containerd config default > /etc/containerd/config.toml
+
+    - name: Sbloccare il plugin CRI (Rimuove la riga disabled_plugins)
+      replace:
+        path: /etc/containerd/config.toml
+        regexp: '^(disabled_plugins = .*$)'
+        replace: '# \1'
+
+    - name: Configurare SystemdCgroup su true
+      replace:
+        path: /etc/containerd/config.toml
+        regexp: 'SystemdCgroup = false'
+        replace: 'SystemdCgroup = true'
+
+    - name: Configurare la Sandbox Image corretta (v3.10) per Kubernetes 1.31
+      replace:
+        path: /etc/containerd/config.toml
+        regexp: 'sandbox_image = "registry.k8s.io/pause:.*"'
+        replace: 'sandbox_image = "registry.k8s.io/pause:3.10"'
+      notify: Riavvia containerd
+
+    - name: Forzare il riavvio di containerd prima di procedere
+      meta: flush_handlers
+
+    - name: Configurare crictl per puntare al socket corretto
+      copy:
+        dest: /etc/crictl.yaml
+        content: |
+          runtime-endpoint: unix:///var/run/containerd/containerd.sock
+          image-endpoint: unix:///var/run/containerd/containerd.sock
+          timeout: 10
+          debug: false
+
+    - name: Pre-pull dell'immagine kube-vip per evitare ritardi di bootstrap (Solo sui Master)
+      shell: crictl pull ghcr.io/kube-vip/kube-vip:v0.8.2
+      when: inventory_hostname in groups['masters']
+
+    - name: Creare directory per le chiavi APT
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Scaricare la chiave GPG di Kubernetes
+      get_url:
+        url: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/Release.key"
+        dest: /tmp/k8s-release.key
+
+    - name: De-armorizzare la chiave GPG
+      shell: gpg --dearmor < /tmp/k8s-release.key > /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+      args:
+        creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+    - name: Aggiungere il repository di Kubernetes
+      copy:
+        content: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/ /\n"
+        dest: /etc/apt/sources.list.d/kubernetes.list
+
+    - name: Installare kubelet, kubeadm e kubectl
+      apt:
+        name: [kubelet, kubeadm, kubectl]
+        state: present
+        update_cache: true
+
+    - name: Bloccare la versione dei pacchetti Kubernetes
+      dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [kubelet, kubeadm, kubectl]
+
+  handlers:
+    - name: Riavvia containerd
+      service:
+        name: containerd
+        state: restarted
+
+# ==============================================================================
+# FASE 2: INIZIALIZZAZIONE PRIMO MASTER (GESTIONE NATIVA KUBE-VIP)
+# ==============================================================================
+- name: Inizializzazione del Primo Master (master01)
+  hosts: masters[0]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Creare la cartella dei manifest se non esiste
+      file:
+        path: /etc/kubernetes/manifests
+        state: directory
+        mode: '0755'
+
+    - name: Scrivere il manifest di kube-vip PRIMA dell'init (Abilita l'auto-bootstrap dell'IP)
+      copy:
+        dest: /etc/kubernetes/manifests/kube-vip.yaml
+        content: |
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: kube-vip
+            namespace: kube-system
+          spec:
+            containers:
+            - args: [manager]
+              env:
+              - name: vip_arp
+                value: "true"
+              - name: port
+                value: "6443"
+              - name: vip_interface
+                value: "{{ vip_interface }}"
+              - name: vip_cidr
+                value: "32"
+              - name: cp_enable
+                value: "true"
+              - name: cp_namespace
+                value: kube-system
+              - name: vip_leaderelection
+                value: "true"
+              - name: address
+                value: "{{ vip_ip }}"
+              - name: kubeconfig
+                value: /etc/kubernetes/admin.conf
+              image: ghcr.io/kube-vip/kube-vip:v0.8.2
+              imagePullPolicy: Always
+              name: kube-vip
+              securityContext:
+                capabilities:
+                  add: [NET_ADMIN, NET_RAW]
+              volumeMounts:
+              - mountPath: /etc/kubernetes
+                name: k8s-config
+                readOnly: true
+            hostNetwork: true
+            volumes:
+            - hostPath:
+                path: /etc/kubernetes
+              name: k8s-config
+
+    - name: Inizializzare il cluster con kubeadm (Kube-vip gestirà l'endpoint nativamente)
+      shell: |
+        kubeadm init \
+          --control-plane-endpoint "{{ vip_ip }}:6443" \
+          --upload-certs \
+          --pod-network-cidr={{ pod_cidr }} \
+          --ignore-preflight-errors=FileAvailable--etc-kubernetes-manifests-kube-vip.yaml
+      register: kubeadm_init_output
+
+    - name: Creare la directory .kube per l'utente amministratore
+      file:
+        path: /home/{{ ansible_user }}/.kube
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+
+    - name: Copiare admin.conf nella home dell'utente
+      copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /home/{{ ansible_user }}/.kube/config
+        remote_src: true
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+
+    - name: Generare il comando di join per gli altri Master
+      shell: |
+        echo "$(kubeadm token create --print-join-command) --control-plane --certificate-key $(kubeadm init phase upload-certs --upload-certs | tail -n 1)"
+      register: master_join_cmd
+
+    - name: Generare il comando di join per i Worker
+      command: kubeadm token create --print-join-command
+      register: worker_join_cmd
+
+    - name: VERIFICA FINALE - Attendi che l'API Server risponda stabilmente (Max 45 secondi)
+      wait_for:
+        host: "{{ vip_ip }}"
+        port: 6443
+        delay: 5
+        timeout: 45
+
+# ==============================================================================
+# FASE 3: JOIN DEGLI ALTRI MASTER
+# ==============================================================================
+- name: Unire gli altri Master al Control Plane (master02, master03)
+  hosts: masters[1:]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Scrivere il manifest completo di kube-vip anche sugli altri Master
+      copy:
+        dest: /etc/kubernetes/manifests/kube-vip.yaml
+        content: |
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: kube-vip
+            namespace: kube-system
+          spec:
+            containers:
+            - args: [manager]
+              env:
+              - name: vip_arp
+                value: "true"
+              - name: port
+                value: "6443"
+              - name: vip_interface
+                value: "{{ vip_interface }}"
+              - name: vip_cidr
+                value: "32"
+              - name: cp_enable
+                value: "true"
+              - name: cp_namespace
+                value: kube-system
+              - name: vip_leaderelection
+                value: "true"
+              - name: address
+                value: "{{ vip_ip }}"
+              - name: kubeconfig
+                value: /etc/kubernetes/admin.conf
+              image: ghcr.io/kube-vip/kube-vip:v0.8.2
+              imagePullPolicy: Always
+              name: kube-vip
+              securityContext:
+                capabilities:
+                  add: [NET_ADMIN, NET_RAW]
+              volumeMounts:
+              - mountPath: /etc/kubernetes
+                name: k8s-config
+                readOnly: true
+            hostNetwork: true
+            volumes:
+            - hostPath:
+                path: /etc/kubernetes
+              name: k8s-config
+
+    - name: Eseguire il Join come Control Plane
+      shell: "{{ hostvars[groups['masters'][0]]['master_join_cmd'].stdout }} --ignore-preflight-errors=FileAvailable--etc-kubernetes-manifests-kube-vip.yaml"
+      args:
+        creates: /etc/kubernetes/kubelet.conf
+
+# ==============================================================================
+# FASE 4: JOIN DEI WORKER
+# ==============================================================================
+- name: Unire i Nodi Worker al Cluster
+  hosts: workers
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Eseguire il Join come Worker
+      shell: "{{ hostvars[groups['masters'][0]]['worker_join_cmd'].stdout }}"
+      args:
+        creates: /etc/kubernetes/kubelet.conf
+
+# ==============================================================================
+# FASE 5: RETE CILIUM
+# ==============================================================================
+- name: Installazione del Network Plugin (Cilium)
+  hosts: masters[0]
+  become: false
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Installare Helm (necessario per Cilium)
+      snap:
+        name: helm
+        classic: true
+      become: true
+
+    - name: Installare Cilium via Helm
+      shell: |
+        helm repo add cilium https://helm.cilium.io/
+        helm repo update
+        helm install cilium cilium/cilium --version 1.16.1 --namespace kube-system
+      args:
+        creates: /home/{{ ansible_user }}/.kube/cilium_installed
+

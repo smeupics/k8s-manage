@@ -1,0 +1,50 @@
+---
+- name: Configura Nginx come Reverse Proxy TCP per Kubernetes
+  hosts: localhost 
+  become: true
+  vars:
+    # IP e porta del Master Node / Endpoint API interno
+    k8s_api_ip: "192.168.1.10"
+    k8s_api_port: 6443
+    
+    # Porta esposta dal Bastion Host verso l'esterno
+    bastion_proxy_port: 8443
+
+  tasks:
+    - name: Aggiorna la cache dei pacchetti ed installa Nginx
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes
+
+    - name: Configura il blocco Stream in nginx.conf
+      blockinfile:
+        path: /etc/nginx/nginx.conf
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: K8S TCP PROXY"
+        insertafter: EOF
+        block: |
+          stream {
+              upstream kubernetes_api_server {
+                  server {{ k8s_api_ip }}:{{ k8s_api_port }};
+              }
+
+              server {
+                  listen {{ bastion_proxy_port }};
+                  proxy_pass kubernetes_api_server;
+                  proxy_timeout 10m;
+                  proxy_connect_timeout 2s;
+              }
+          }
+
+    - name: Consenti il traffico sulla porta del Proxy nel Firewall (UFW)
+      ufw:
+        rule: allow
+        port: "{{ bastion_proxy_port }}"
+        proto: tcp
+
+    - name: Riavvia Nginx per applicare la nuova configurazione
+      service:
+        name: nginx
+        state: restarted
+        enabled: true
+
