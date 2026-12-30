@@ -45,6 +45,14 @@ config:
   opensearch.yml: |
     cluster.name: opensearch-cluster
     network.host: 0.0.0.0
+    discovery.seed_hosts:
+      - opensearch-cluster-master-0.opensearch-cluster-master-headless
+      - opensearch-cluster-master-1.opensearch-cluster-master-headless
+      - opensearch-cluster-master-2.opensearch-cluster-master-headless
+    cluster.initial_cluster_manager_nodes:
+      - opensearch-cluster-master-0
+      - opensearch-cluster-master-1
+      - opensearch-cluster-master-2
     plugins.security.disabled: false
     plugins.security.allow_unsafe_democertificates: true
     plugins.security.ssl.http.enabled: true
@@ -56,3 +64,9 @@ config:
     plugins.security.ssl.transport.pemkey_filepath: esnode-key.pem
     plugins.security.ssl.transport.pemtrustedcas_filepath: root-ca.pem
     plugins.security.ssl.transport.enforce_hostname_verification: false
+    plugins.security.authcz.admin_dn:
+      - "CN=kirk,OU=client,O=client,L=test,C=de"
+    plugins.security.nodes_dn:
+      - "CN=node-0.example.com,OU=node,O=node,L=test,C=de"
+      - "CN=node-1.example.com,OU=node,O=node,L=test,C=de"
+      - "CN=*.example.com,OU=node,O=node,L=test,C=de"
