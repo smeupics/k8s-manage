@@ -9,7 +9,7 @@
 #   ansible-playbook -i hosts.ini deploy-microk8s.yml
 #
 # Opzioni extra (-e):
-#   microk8s_channel=1.31/stable                  Canale snap MicroK8s
+#   microk8s_channel=1.37/stable                  Canale snap MicroK8s (ultima stable verificata: v1.37.4)
 #   microk8s_metallb_range=192.168.1.200-192.168.1.220  Abilita MetalLB (opzionale)
 #   microk8s_addons='["dns","hostpath-storage"]'  Addon da abilitare su master01
 #   microk8s_wait_timeout=300                     Timeout attesa nodi/servizi (s)
@@ -40,7 +40,7 @@
   become: true
   vars:
     ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
-    microk8s_channel: "{{ k8s_version | default('1.31') }}/stable"
+    microk8s_channel: "1.37/stable"
     microk8s_wait_timeout: 300
   tasks:
     - name: Verificare che snapd sia installato
@@ -112,7 +112,7 @@
     microk8s_wait_timeout: 300
   tasks:
     - name: Verificare se il master e' gia' presente nel cluster di master01
-      shell: "microk8s kubectl get node {{ inventory_hostname }} --no-headers 2>/dev/null || true"
+      shell: "microk8s kubectl get node {{ ansible_hostname | lower }} --no-headers 2>/dev/null || true"
       delegate_to: "{{ groups['masters'][0] }}"
       register: master_node_check
       changed_when: false
@@ -152,7 +152,7 @@
     microk8s_wait_timeout: 300
   tasks:
     - name: Verificare se il worker e' gia' presente nel cluster di master01
-      shell: "microk8s kubectl get node {{ inventory_hostname }} --no-headers 2>/dev/null || true"
+      shell: "microk8s kubectl get node {{ ansible_hostname | lower }} --no-headers 2>/dev/null || true"
       delegate_to: "{{ groups['masters'][0] }}"
       register: worker_node_check
       changed_when: false
@@ -178,7 +178,7 @@
 
     - name: Attendere che il worker risulti Ready su master01
       shell: |
-        microk8s kubectl get node {{ inventory_hostname }} --no-headers | awk '{print $2}'
+        microk8s kubectl get node {{ ansible_hostname | lower }} --no-headers | awk '{print $2}'
       delegate_to: "{{ groups['masters'][0] }}"
       register: worker_ready
       retries: 30

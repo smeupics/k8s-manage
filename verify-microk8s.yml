@@ -49,8 +49,8 @@
     - name: Verificare che tutti i nodi di hosts.ini siano Ready
       assert:
         that:
-          - item in ready_names.stdout_lines
-        fail_msg: "Nodo NON Ready o assente dal cluster: {{ item }}"
+          - (hostvars[item].ansible_hostname | lower) in ready_names.stdout_lines
+        fail_msg: "Nodo NON Ready o assente dal cluster: {{ item }} (hostname={{ hostvars[item].ansible_hostname | lower }})"
       loop: "{{ groups['all'] }}"
 
     - name: Verificare stato high-availability
