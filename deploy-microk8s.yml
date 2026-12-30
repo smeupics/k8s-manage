@@ -1,0 +1,242 @@
+---
+# ==============================================================================
+# PLAYBOOK DI INSTALLAZIONE CLUSTER MICROK8S (CANONICAL) HA
+# Mantiene la stessa topologia di hosts.ini:
+#   - masters: master01, master02, master03 (control plane HA con dqlite)
+#   - workers: worker01, worker02, worker03 (worker-only via --worker)
+#
+# Esecuzione:
+#   ansible-playbook -i hosts.ini deploy-microk8s.yml
+#
+# Opzioni extra (-e):
+#   microk8s_channel=1.31/stable                  Canale snap MicroK8s
+#   microk8s_metallb_range=192.168.1.200-192.168.1.220  Abilita MetalLB (opzionale)
+#   microk8s_addons='["dns","hostpath-storage"]'  Addon da abilitare su master01
+#   microk8s_wait_timeout=300                     Timeout attesa nodi/servizi (s)
+# ==============================================================================
+
+# ==============================================================================
+# FASE 0: VERIFICA CONNETTIVITA' SSH (BLOCCANTE)
+# ==============================================================================
+- name: Controllo preliminare connessione SSH verso tutti i nodi
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Test connessione SSH (Ping)
+      ping:
+
+    - name: Stato connessione
+      debug:
+        msg: "CONNESSO -> {{ inventory_hostname }} ({{ ansible_host | default('n/a') }})"
+
+# ==============================================================================
+# FASE 1: PREPARAZIONE OS E INSTALLAZIONE MICROK8S SU TUTTI I NODI
+# ==============================================================================
+- name: Preparazione del sistema e installazione snap MicroK8s
+  hosts: all
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    microk8s_channel: "{{ k8s_version | default('1.31') }}/stable"
+    microk8s_wait_timeout: 300
+  tasks:
+    - name: Verificare che snapd sia installato
+      apt:
+        name:
+          - snapd
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Abilitare e avviare snapd
+      systemd:
+        name: snapd
+        state: started
+        enabled: true
+
+    - name: Assicurare risoluzione hostname di tutti i nodi in /etc/hosts
+      lineinfile:
+        path: /etc/hosts
+        regexp: '\s+{{ item }}(\s|$)'
+        line: "{{ hostvars[item].ansible_host }} {{ item }}"
+        state: present
+      loop: "{{ groups['all'] }}"
+      when: hostvars[item].ansible_host is defined
+
+    - name: Verificare se MicroK8s e' gia' installato
+      command: snap list microk8s
+      register: microk8s_snap_check
+      changed_when: false
+      failed_when: false
+
+    - name: Installare MicroK8s ({{ microk8s_channel }})
+      command: "snap install microk8s --classic --channel={{ microk8s_channel }}"
+      when: microk8s_snap_check.rc != 0
+
+    - name: Aggiungere l'utente {{ ansible_user }} al gruppo microk8s
+      user:
+        name: "{{ ansible_user }}"
+        groups: microk8s
+        append: true
+
+    - name: Creare la directory ~/.kube per {{ ansible_user }}
+      file:
+        path: "/home/{{ ansible_user }}/.kube"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0700'
+
+    - name: Creare alias kubectl -> microk8s.kubectl
+      command: snap alias microk8s.kubectl kubectl
+      changed_when: false
+      failed_when: false
+
+    - name: Attendere che MicroK8s sia pronto sul nodo
+      command: "microk8s status --wait-ready --timeout {{ microk8s_wait_timeout }}"
+      changed_when: false
+
+# ==============================================================================
+# FASE 2: JOIN DEI MASTER SECONDARI (CONTROL PLANE HA CON DQLITE)
+# Eseguito in seriale per evitare race condition e perche' ogni token e' monouso.
+# ==============================================================================
+- name: Unire i Master secondari al cluster MicroK8s HA
+  hosts: masters[1:]
+  become: true
+  serial: 1
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    microk8s_wait_timeout: 300
+  tasks:
+    - name: Verificare se il master e' gia' presente nel cluster di master01
+      shell: "microk8s kubectl get node {{ inventory_hostname }} --no-headers 2>/dev/null || true"
+      delegate_to: "{{ groups['masters'][0] }}"
+      register: master_node_check
+      changed_when: false
+
+    - name: Generare token di join su master01 per {{ inventory_hostname }}
+      shell: |
+        microk8s add-node --token-ttl 600 --format short | grep -E '^microk8s join ' | head -n 1
+      delegate_to: "{{ groups['masters'][0] }}"
+      register: master_join_cmd
+      changed_when: false
+      when: master_node_check.stdout | trim == ''
+
+    - name: Verificare che il comando di join sia valido
+      assert:
+        that:
+          - master_join_cmd.stdout | trim is match('^microk8s join ')
+        fail_msg: "Impossibile ottenere il comando di join da master01 per {{ inventory_hostname }}"
+      when: master_node_check.stdout | trim == ''
+
+    - name: Eseguire join come nodo Control Plane (HA)
+      command: "{{ master_join_cmd.stdout | trim }}"
+      when: master_node_check.stdout | trim == ''
+
+    - name: Attendere che il master unito sia pronto
+      command: "microk8s status --wait-ready --timeout {{ microk8s_wait_timeout }}"
+      changed_when: false
+
+# ==============================================================================
+# FASE 3: JOIN DEI NODI WORKER (--worker)
+# ==============================================================================
+- name: Unire i Worker al cluster MicroK8s
+  hosts: workers
+  become: true
+  serial: 1
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    microk8s_wait_timeout: 300
+  tasks:
+    - name: Verificare se il worker e' gia' presente nel cluster di master01
+      shell: "microk8s kubectl get node {{ inventory_hostname }} --no-headers 2>/dev/null || true"
+      delegate_to: "{{ groups['masters'][0] }}"
+      register: worker_node_check
+      changed_when: false
+
+    - name: Generare token di join su master01 per {{ inventory_hostname }}
+      shell: |
+        microk8s add-node --token-ttl 600 --format short | grep -E '^microk8s join ' | head -n 1
+      delegate_to: "{{ groups['masters'][0] }}"
+      register: worker_join_cmd
+      changed_when: false
+      when: worker_node_check.stdout | trim == ''
+
+    - name: Verificare che il comando di join sia valido
+      assert:
+        that:
+          - worker_join_cmd.stdout | trim is match('^microk8s join ')
+        fail_msg: "Impossibile ottenere il comando di join da master01 per {{ inventory_hostname }}"
+      when: worker_node_check.stdout | trim == ''
+
+    - name: Eseguire join come nodo Worker (--worker)
+      command: "{{ worker_join_cmd.stdout | trim }} --worker"
+      when: worker_node_check.stdout | trim == ''
+
+    - name: Attendere che il worker risulti Ready su master01
+      shell: |
+        microk8s kubectl get node {{ inventory_hostname }} --no-headers | awk '{print $2}'
+      delegate_to: "{{ groups['masters'][0] }}"
+      register: worker_ready
+      retries: 30
+      delay: 10
+      until: worker_ready.stdout | trim == 'Ready'
+      changed_when: false
+
+# ==============================================================================
+# FASE 4: ADDON, KUBECONFIG E VERIFICA FINALE DEL CLUSTER
+# ==============================================================================
+- name: Configurazione addon ed esportazione kubeconfig su master01
+  hosts: masters[0]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    microk8s_addons:
+      - dns
+      - hostpath-storage
+    microk8s_metallb_range: ""
+  tasks:
+    - name: Abilitare addon MicroK8s configurati
+      command: "microk8s enable {{ item }}"
+      loop: "{{ microk8s_addons }}"
+      register: addon_enable
+      changed_when: "'enabled' in addon_enable.stdout | lower"
+
+    - name: Abilitare MetalLB se microk8s_metallb_range e' valorizzato
+      command: "microk8s enable metallb:{{ microk8s_metallb_range }}"
+      when: microk8s_metallb_range | length > 0
+
+    - name: Esportare kubeconfig per l'utente {{ ansible_user }}
+      shell: |
+        microk8s config > /home/{{ ansible_user }}/.kube/config
+        chown {{ ansible_user }}:{{ ansible_user }} /home/{{ ansible_user }}/.kube/config
+        chmod 600 /home/{{ ansible_user }}/.kube/config
+      changed_when: false
+
+    - name: Attendere che tutti i nodi siano Ready
+      shell: |
+        microk8s kubectl get nodes --no-headers | awk '$2 == "Ready" {c++} END {print c+0}'
+      register: ready_nodes_count
+      retries: 30
+      delay: 10
+      until: (ready_nodes_count.stdout | int) == (groups['all'] | length)
+      changed_when: false
+
+    - name: Raccolta stato finale nodi
+      command: microk8s kubectl get nodes -o wide
+      register: final_nodes
+      changed_when: false
+
+    - name: Raccolta stato cluster HA
+      command: microk8s status --format short
+      register: final_status
+      changed_when: false
+
+    - name: Riepilogo cluster MicroK8s
+      debug:
+        msg:
+          - "{{ final_nodes.stdout_lines }}"
+          - "{{ final_status.stdout_lines }}"

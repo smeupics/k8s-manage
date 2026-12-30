@@ -1,0 +1,73 @@
+---
+# ==============================================================================
+# PLAYBOOK DI VERIFICA CLUSTER MICROK8S (SOLA LETTURA)
+# Verifica che tutti i master e worker definiti in hosts.ini siano installati,
+# attivi, Ready e che il control plane HA (dqlite) sia operativo.
+#
+# Esecuzione:
+#   ansible-playbook -i hosts.ini verify-microk8s.yml
+# ==============================================================================
+- name: Verifica stato MicroK8s su tutti i nodi
+  hosts: all
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Verificare presenza snap microk8s
+      command: snap list microk8s
+      register: snap_check
+      changed_when: false
+
+    - name: Verificare stato servizio MicroK8s sui master
+      command: microk8s status --wait-ready --timeout 60
+      register: master_status
+      changed_when: false
+      when: inventory_hostname in groups['masters']
+
+    - name: Verificare stato snapd.microk8s.daemon-kubelite sui worker
+      command: systemctl is-active snap.microk8s.daemon-kubelite
+      register: worker_daemon
+      changed_when: false
+      when: inventory_hostname in groups['workers']
+
+- name: Verifica topologia, HA e pod di sistema da master01
+  hosts: masters[0]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Recuperare nodi del cluster
+      command: microk8s kubectl get nodes -o wide
+      register: k8s_nodes
+      changed_when: false
+
+    - name: Recuperare nomi dei nodi Ready
+      shell: microk8s kubectl get nodes --no-headers | awk '$2 == "Ready" {print $1}'
+      register: ready_names
+      changed_when: false
+
+    - name: Verificare che tutti i nodi di hosts.ini siano Ready
+      assert:
+        that:
+          - item in ready_names.stdout_lines
+        fail_msg: "Nodo NON Ready o assente dal cluster: {{ item }}"
+      loop: "{{ groups['all'] }}"
+
+    - name: Verificare stato high-availability
+      shell: microk8s status | grep -i 'high-availability:' || true
+      register: ha_status
+      changed_when: false
+
+    - name: Verificare pod in kube-system
+      command: microk8s kubectl get pods -n kube-system -o wide
+      register: kube_system_pods
+      changed_when: false
+
+    - name: Report finale cluster MicroK8s
+      debug:
+        msg:
+          - "HA: {{ ha_status.stdout | trim }}"
+          - "Nodi:"
+          - "{{ k8s_nodes.stdout_lines }}"
+          - "Pod kube-system:"
+          - "{{ kube_system_pods.stdout_lines }}"
