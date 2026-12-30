@@ -8,6 +8,11 @@ spec:
   instances: 3
   enablePDB: true
   primaryUpdateStrategy: unsupervised
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
   bootstrap:
     initdb:
       database: keycloak
