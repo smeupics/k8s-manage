@@ -1,0 +1,223 @@
+---
+# ==============================================================================
+# PLAYBOOK DI VERIFICA POST-PULIZIA CLUSTER KUBERNETES
+# Controllo sola lettura (non modifica nulla sulle macchine)
+#
+# Esecuzione:
+#   ansible-playbook -i hosts.ini verify-clean.yml
+#
+# Esce con errore (exit code != 0) se almeno un controllo critico fallisce.
+# ==============================================================================
+- name: Verifica stato pulito del Sistema Operativo post-rimozione Kubernetes
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    forbidden_services:
+      - kubelet
+      - containerd
+    forbidden_packages:
+      - kubelet
+      - kubeadm
+      - kubectl
+      - kubernetes-cni
+      - cri-tools
+      - containerd
+      - containerd.io
+    forbidden_binaries:
+      - kubeadm
+      - kubectl
+      - kubelet
+      - crictl
+      - containerd
+    forbidden_paths:
+      - /etc/kubernetes
+      - /var/lib/etcd
+      - /var/lib/kubelet
+      - /var/lib/cni
+      - /etc/cni
+      - /opt/cni
+      - /var/lib/containerd
+      - /etc/containerd
+      - /etc/crictl.yaml
+      - /var/log/pods
+      - /var/log/containers
+      - /var/lib/cilium
+      - /var/run/cilium
+      - /etc/apt/sources.list.d/kubernetes.list
+      - /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+      - /etc/modules-load.d/k8s.conf
+      - /etc/sysctl.d/99-kubernetes-cri.conf
+      - "/home/{{ ansible_user }}/.kube"
+      - /root/.kube
+    forbidden_ports:
+      - 6443
+      - 2379
+      - 2380
+      - 10250
+      - 10257
+      - 10259
+      - 4240
+      - 8472
+    forbidden_interfaces:
+      - cni0
+      - flannel.1
+      - cilium_net
+      - cilium_host
+      - cilium_vxlan
+      - kube-ipvs0
+  tasks:
+    - name: 1. Verifica assenza servizi kubelet e containerd attivi/abilitati
+      shell: |
+        found=""
+        for svc in {{ forbidden_services | join(' ') }}; do
+          active=$(systemctl is-active "$svc" 2>/dev/null || true)
+          enabled=$(systemctl is-enabled "$svc" 2>/dev/null || true)
+          if [ "$active" = "active" ] || [ "$enabled" = "enabled" ]; then
+            found="$found ${svc}(active=${active:-none},enabled=${enabled:-none})"
+          fi
+        done
+        echo "$found" | xargs
+      register: chk_services
+      changed_when: false
+
+    - name: 2. Verifica assenza pacchetti Kubernetes e containerd installati
+      shell: |
+        found=""
+        for pkg in {{ forbidden_packages | join(' ') }}; do
+          if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+            found="$found $pkg"
+          fi
+        done
+        echo "$found" | xargs
+      register: chk_packages
+      changed_when: false
+
+    - name: 3. Verifica assenza pacchetti in stato hold (kubelet, kubeadm, kubectl)
+      shell: |
+        apt-mark showhold 2>/dev/null | grep -E '^(kubelet|kubeadm|kubectl|containerd)$' | tr '\n' ' ' | xargs || true
+      register: chk_holds
+      changed_when: false
+
+    - name: 4. Verifica assenza binari Kubernetes nel PATH
+      shell: |
+        found=""
+        for bin in {{ forbidden_binaries | join(' ') }}; do
+          if command -v "$bin" >/dev/null 2>&1; then
+            found="$found $bin"
+          fi
+        done
+        echo "$found" | xargs
+      register: chk_binaries
+      changed_when: false
+
+    - name: 5. Verifica assenza directory e file residui
+      stat:
+        path: "{{ item }}"
+      loop: "{{ forbidden_paths }}"
+      register: chk_paths
+
+    - name: 6. Verifica assenza riga "127.0.0.1 kubernetes" in /etc/hosts
+      shell: |
+        grep -E '^\s*127\.0\.0\.1\s+kubernetes\s*$' /etc/hosts || true
+      register: chk_hosts
+      changed_when: false
+
+    - name: 7. Verifica assenza interfacce di rete virtuali CNI/Cilium
+      shell: |
+        found=""
+        for iface in {{ forbidden_interfaces | join(' ') }}; do
+          if ip link show "$iface" >/dev/null 2>&1; then
+            found="$found $iface"
+          fi
+        done
+        extra=$(ip -o link show | awk -F': ' '{print $2}' | cut -d'@' -f1 | grep -E '^(lxc|cilium_)' | tr '\n' ' ' || true)
+        # Flag tunl0 only if UP or configured with an IP (default kernel ipip stub is DOWN with 0.0.0.0)
+        if ip link show tunl0 >/dev/null 2>&1; then
+          if ip link show tunl0 | grep -q 'state UP' || ip -4 addr show tunl0 | grep -q 'inet '; then
+            extra="$extra tunl0(attiva)"
+          fi
+        fi
+        echo "$found $extra" | xargs
+      register: chk_interfaces
+      changed_when: false
+
+    - name: 8. Verifica assenza VIP di kube-vip assegnato al nodo
+      shell: |
+        if [ -n "{{ vip_ip | default('') }}" ]; then
+          ip addr show | grep -E "inet {{ vip_ip }}/" || true
+        fi
+      register: chk_vip
+      changed_when: false
+
+    - name: 9. Verifica che nessuna porta Kubernetes sia in ascolto
+      shell: |
+        found=""
+        for port in {{ forbidden_ports | join(' ') }}; do
+          if ss -tulnH 2>/dev/null | awk '{print $5}' | grep -qE "(:|\])${port}$"; then
+            found="$found $port"
+          fi
+        done
+        echo "$found" | xargs
+      register: chk_ports
+      changed_when: false
+
+    - name: 10. Verifica assenza regole iptables residue KUBE-/CILIUM-/CNI-
+      shell: |
+        if command -v iptables >/dev/null 2>&1; then
+          iptables-save 2>/dev/null | grep -E 'KUBE-|CILIUM_|CNI-' | head -n 5 || true
+        fi
+      register: chk_iptables
+      changed_when: false
+
+    - name: 11. Verifica rimozione snap Helm
+      shell: |
+        if command -v snap >/dev/null 2>&1 && snap list helm >/dev/null 2>&1; then
+          echo "helm-snap-presente"
+        fi
+      register: chk_helm
+      changed_when: false
+
+    - name: 12. Raccolta info stato kernel/OS (solo informativo)
+      shell: |
+        mods=$(lsmod | awk '{print $1}' | grep -E '^(overlay|br_netfilter)$' | tr '\n' ',' | sed 's/,$//')
+        ipfwd=$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo "n/a")
+        swap_state=$(swapon --noheadings --show=NAME 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+        echo "moduli=[${mods:-nessuno}] ip_forward=${ipfwd} swap=[${swap_state:-disattiva}]"
+      register: info_os
+      changed_when: false
+
+    - name: Calcolo lista problemi rilevati sul nodo
+      set_fact:
+        remaining_paths: >-
+          {{ chk_paths.results | selectattr('stat.exists', 'equalto', true) | map(attribute='item') | list }}
+        node_issues: "{{ candidate_issues | reject('equalto', '') | list }}"
+      vars:
+        p: "{{ chk_paths.results | selectattr('stat.exists', 'equalto', true) | map(attribute='item') | list }}"
+        candidate_issues:
+          - "{{ 'SERVIZI: ' ~ chk_services.stdout if (chk_services.stdout | trim != '') else '' }}"
+          - "{{ 'PACCHETTI: ' ~ chk_packages.stdout if (chk_packages.stdout | trim != '') else '' }}"
+          - "{{ 'HOLD: ' ~ chk_holds.stdout if (chk_holds.stdout | trim != '') else '' }}"
+          - "{{ 'BINARI: ' ~ chk_binaries.stdout if (chk_binaries.stdout | trim != '') else '' }}"
+          - "{{ 'FILE/DIR: ' ~ (p | join(', ')) if (p | length > 0) else '' }}"
+          - "{{ '/etc/hosts: contiene 127.0.0.1 kubernetes' if (chk_hosts.stdout | trim != '') else '' }}"
+          - "{{ 'INTERFACCE: ' ~ chk_interfaces.stdout if (chk_interfaces.stdout | trim != '') else '' }}"
+          - "{{ 'VIP: ancora assegnato ' ~ (vip_ip | default('')) if (chk_vip.stdout | trim != '') else '' }}"
+          - "{{ 'PORTE: ' ~ chk_ports.stdout if (chk_ports.stdout | trim != '') else '' }}"
+          - "{{ 'IPTABLES: regole KUBE/CILIUM/CNI residue' if (chk_iptables.stdout | trim != '') else '' }}"
+          - "{{ 'HELM: snap ancora installato' if (chk_helm.stdout | trim != '') else '' }}"
+
+    - name: Report verifica per nodo
+      debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          {{ 'PASS - SISTEMA PULITO' if (node_issues | length == 0) else 'FAIL - RESIDUI TROVATI: ' ~ (node_issues | join(' | ')) }}
+          | INFO: {{ info_os.stdout }}
+
+    - name: Fallisce la verifica se sono presenti residui Kubernetes sul nodo
+      assert:
+        that:
+          - node_issues | length == 0
+        fail_msg: "Verifica FALLITA su {{ inventory_hostname }}: {{ node_issues | join(' | ') }}"
+        success_msg: "Verifica SUPERATA su {{ inventory_hostname }}: sistema operativo pulito."

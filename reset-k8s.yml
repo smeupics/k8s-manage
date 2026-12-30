@@ -1,0 +1,389 @@
+---
+# ==============================================================================
+# PLAYBOOK DI DISTRUZIONE E PULIZIA COMPLETA DEL CLUSTER KUBERNETES
+# Allineato a deploy-k8s.yml (Ubuntu 24.04 + kubeadm + containerd + kube-vip + Cilium)
+#
+# Esecuzione interattiva:
+#   ansible-playbook -i hosts.ini reset-k8s.yml
+#
+# Esecuzione non interattiva con reboot finale consigliato:
+#   ansible-playbook -i hosts.ini reset-k8s.yml -e confirm_reset=YES -e reboot_after_cleanup=true
+#
+# Opzioni extra (-e):
+#   confirm_reset=YES            Salta la conferma manuale
+#   remove_extra_packages=true   Rimuove anche conntrack e socat (default: true)
+#   restore_swap=true            Ripristina le righe swap commentate in /etc/fstab (default: true)
+#   flush_iptables=true          Svuota le regole iptables/ip6tables (default: true)
+#   reboot_after_cleanup=false   Riavvia i nodi al termine della pulizia (default: false)
+# ==============================================================================
+
+# ==============================================================================
+# FASE 0: VERIFICA CONNETTIVITA' SSH E CONFERMA (BLOCCANTE)
+# ==============================================================================
+- name: Controllo preliminare SSH e conferma distruzione cluster
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  vars_prompt:
+    - name: confirm_reset
+      prompt: "ATTENZIONE! Questa operazione distruggera' l'intero cluster Kubernetes su TUTTI i nodi (masters e workers). Digitare YES per continuare"
+      private: false
+      default: "NO"
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Verifica conferma esplicita
+      assert:
+        that:
+          - confirm_reset == "YES"
+        fail_msg: "Operazione annullata dall'utente. Passare YES alla conferma (o -e confirm_reset=YES)."
+      run_once: true
+
+    - name: Test connessione SSH (Ping)
+      ping:
+
+    - name: Stato connessione
+      debug:
+        msg: "CONNESSO -> {{ inventory_hostname }} ({{ ansible_host | default('n/a') }})"
+
+# ==============================================================================
+# FASE 1: RESET DEI NODI WORKER
+# ==============================================================================
+- name: Reset kubeadm e arresto servizi sui Worker
+  hosts: workers
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Eseguire kubeadm reset sui Worker (con socket containerd)
+      shell: |
+        if command -v kubeadm >/dev/null 2>&1; then
+          kubeadm reset -f --cri-socket unix:///var/run/containerd/containerd.sock || kubeadm reset -f || true
+        fi
+      changed_when: false
+      failed_when: false
+
+    - name: Arrestare e disabilitare kubelet e containerd
+      systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - kubelet
+        - containerd
+      failed_when: false
+
+# ==============================================================================
+# FASE 2: RESET DEI NODI MASTER (prima i secondari, poi master01)
+# ==============================================================================
+- name: Reset kubeadm e arresto servizi sui Master secondari
+  hosts: masters[1:]
+  become: true
+  serial: 1
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Eseguire kubeadm reset sui Master secondari
+      shell: |
+        if command -v kubeadm >/dev/null 2>&1; then
+          kubeadm reset -f --cri-socket unix:///var/run/containerd/containerd.sock || kubeadm reset -f || true
+        fi
+      changed_when: false
+      failed_when: false
+
+    - name: Arrestare e disabilitare kubelet e containerd
+      systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - kubelet
+        - containerd
+      failed_when: false
+
+- name: Reset kubeadm e arresto servizi sul Primo Master (master01)
+  hosts: masters[0]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Rimuovere release Helm di Cilium se ancora raggiungibile
+      shell: |
+        if command -v helm >/dev/null 2>&1 && [ -f "/home/{{ ansible_user }}/.kube/config" ]; then
+          helm uninstall cilium -n kube-system --kubeconfig "/home/{{ ansible_user }}/.kube/config" || true
+        fi
+      become: false
+      changed_when: false
+      failed_when: false
+
+    - name: Eseguire kubeadm reset su master01
+      shell: |
+        if command -v kubeadm >/dev/null 2>&1; then
+          kubeadm reset -f --cri-socket unix:///var/run/containerd/containerd.sock || kubeadm reset -f || true
+        fi
+      changed_when: false
+      failed_when: false
+
+    - name: Arrestare e disabilitare kubelet e containerd
+      systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - kubelet
+        - containerd
+      failed_when: false
+
+# ==============================================================================
+# FASE 3: PULIZIA COMPLETA DEL SISTEMA OPERATIVO (TUTTI I NODI)
+# ==============================================================================
+- name: Rimozione pacchetti, file residui, rete, kernel e ripristino OS
+  hosts: all
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    remove_extra_packages: true
+    restore_swap: true
+    flush_iptables: true
+    reboot_after_cleanup: false
+    k8s_packages:
+      - kubelet
+      - kubeadm
+      - kubectl
+      - kubernetes-cni
+      - cri-tools
+      - containerd
+      - containerd.io
+    extra_packages:
+      - conntrack
+      - socat
+    cleanup_paths:
+      - /etc/kubernetes
+      - /var/lib/etcd
+      - /var/lib/kubelet
+      - /var/lib/cni
+      - /etc/cni
+      - /opt/cni
+      - /var/run/kubernetes
+      - /var/lib/containerd
+      - /etc/containerd
+      - /run/containerd
+      - /etc/crictl.yaml
+      - /var/log/pods
+      - /var/log/containers
+      - /var/lib/cilium
+      - /var/run/cilium
+      - /etc/systemd/system/kubelet.service.d
+      - /etc/systemd/system/kubelet.service
+      - /etc/apt/sources.list.d/kubernetes.list
+      - /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+      - /tmp/k8s-release.key
+      - /etc/modules-load.d/k8s.conf
+      - /etc/sysctl.d/99-kubernetes-cri.conf
+      - "/home/{{ ansible_user }}/.kube"
+      - "/home/{{ ansible_user }}/.config/helm"
+      - "/home/{{ ansible_user }}/.cache/helm"
+      - "/home/{{ ansible_user }}/.local/share/helm"
+      - /root/.kube
+      - /root/.config/helm
+      - /root/.cache/helm
+      - /root/.local/share/helm
+    cni_interfaces:
+      - cni0
+      - flannel.1
+      - cilium_net
+      - cilium_host
+      - cilium_vxlan
+      - kube-ipvs0
+      - tunl0
+  tasks:
+    - name: Terminare eventuali processi residui di containerd, kubelet e cilium
+      shell: |
+        for proc in kubelet kube-apiserver kube-controller-manager kube-scheduler etcd kube-proxy kube-vip cilium-agent cilium-operator containerd-shim-runc-v2; do
+          pkill -9 -x "$proc" 2>/dev/null || true
+        done
+      changed_when: false
+      failed_when: false
+
+    - name: Smontare filesystem residui di kubelet, containerd e netns
+      shell: |
+        mount | awk '{print $3}' | grep -E '^(/var/lib/kubelet|/var/lib/containerd|/run/containerd|/run/netns|/run/cilium)' | sort -r | while read -r mnt; do
+          umount -lf "$mnt" 2>/dev/null || true
+        done
+      changed_when: false
+      failed_when: false
+
+    - name: Rimuovere il blocco (hold) dai pacchetti Kubernetes
+      dpkg_selections:
+        name: "{{ item }}"
+        selection: install
+      loop:
+        - kubelet
+        - kubeadm
+        - kubectl
+      failed_when: false
+
+    - name: Rimuovere e purgare i pacchetti Kubernetes e containerd
+      apt:
+        name: "{{ k8s_packages }}"
+        state: absent
+        purge: true
+        autoremove: false
+      failed_when: false
+
+    - name: Rimuovere eventuali pacchetti di supporto installati per K8s (conntrack, socat)
+      apt:
+        name: "{{ extra_packages }}"
+        state: absent
+        purge: true
+        autoremove: true
+      when: remove_extra_packages | bool
+      failed_when: false
+
+    - name: Rimuovere snap Helm se presente
+      shell: |
+        if command -v snap >/dev/null 2>&1 && snap list helm >/dev/null 2>&1; then
+          snap remove --purge helm
+        fi
+      changed_when: false
+      failed_when: false
+
+    - name: Rimuovere directory e file di configurazione/dati residui
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ cleanup_paths }}"
+      failed_when: false
+
+    - name: Rimuovere eventuali pin eBPF di Cilium/TC
+      shell: |
+        rm -rf /sys/fs/bpf/tc/globals/cilium_* 2>/dev/null || true
+        rm -rf /sys/fs/bpf/xdp/globals/cilium_* 2>/dev/null || true
+        rm -rf /sys/fs/bpf/cilium 2>/dev/null || true
+      changed_when: false
+      failed_when: false
+
+    - name: Rimuovere il VIP di kube-vip se ancora assegnato all'interfaccia
+      shell: |
+        if [ -n "{{ vip_ip | default('') }}" ] && [ -n "{{ vip_interface | default('') }}" ]; then
+          if ip addr show dev "{{ vip_interface }}" | grep -q "{{ vip_ip }}/"; then
+            ip addr del "{{ vip_ip }}/32" dev "{{ vip_interface }}" || true
+          fi
+        fi
+      changed_when: false
+      failed_when: false
+
+    - name: Rimuovere interfacce di rete virtuali create da CNI/Cilium
+      shell: |
+        for iface in {{ cni_interfaces | join(' ') }}; do
+          if ip link show "$iface" >/dev/null 2>&1; then
+            ip link set "$iface" down 2>/dev/null || true
+            ip link delete "$iface" 2>/dev/null || true
+          fi
+        done
+        ip -o link show | awk -F': ' '{print $2}' | cut -d'@' -f1 | grep -E '^(lxc|cilium_)' | while read -r iface; do
+          ip link set "$iface" down 2>/dev/null || true
+          ip link delete "$iface" 2>/dev/null || true
+        done
+      changed_when: false
+      failed_when: false
+
+    - name: Ripulire regole iptables e ip6tables lasciate da Kubernetes/Cilium
+      shell: |
+        if command -v iptables >/dev/null 2>&1; then
+          iptables -F
+          iptables -X
+          iptables -t nat -F
+          iptables -t nat -X
+          iptables -t mangle -F
+          iptables -t mangle -X
+          iptables -t raw -F
+          iptables -t raw -X
+          iptables -P INPUT ACCEPT
+          iptables -P FORWARD ACCEPT
+          iptables -P OUTPUT ACCEPT
+        fi
+        if command -v ip6tables >/dev/null 2>&1; then
+          ip6tables -F
+          ip6tables -X
+          ip6tables -t nat -F
+          ip6tables -t nat -X
+          ip6tables -t mangle -F
+          ip6tables -t mangle -X
+          ip6tables -t raw -F
+          ip6tables -t raw -X
+          ip6tables -P INPUT ACCEPT
+          ip6tables -P FORWARD ACCEPT
+          ip6tables -P OUTPUT ACCEPT
+        fi
+        if command -v ipvsadm >/dev/null 2>&1; then
+          ipvsadm --clear
+        fi
+      when: flush_iptables | bool
+      changed_when: false
+      failed_when: false
+
+    - name: Rimuovere la riga "127.0.0.1 kubernetes" da /etc/hosts
+      lineinfile:
+        path: /etc/hosts
+        regexp: '^\s*127\.0\.0\.1\s+kubernetes\s*$'
+        state: absent
+
+    - name: Ripristinare la configurazione sysctl del sistema
+      command: sysctl --system
+      changed_when: false
+      failed_when: false
+
+    - name: Tentare lo scaricamento dei moduli kernel br_netfilter e overlay
+      modprobe:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - br_netfilter
+        - overlay
+      failed_when: false
+
+    - name: Ripristinare le righe swap commentate in /etc/fstab
+      replace:
+        path: /etc/fstab
+        regexp: '^#\s*([^#].*?\sswap\s+.*)$'
+        replace: '\1'
+      when: restore_swap | bool
+
+    - name: Riattivare la swap
+      command: swapon -a
+      when: restore_swap | bool
+      changed_when: false
+      failed_when: false
+
+    - name: Ricaricare systemd e azzerare eventuali unit fallite
+      systemd:
+        daemon_reload: true
+
+    - name: Reset failed units systemd
+      command: systemctl reset-failed
+      changed_when: false
+      failed_when: false
+
+    - name: Aggiornare la cache APT dopo la rimozione del repository Kubernetes
+      apt:
+        update_cache: true
+      failed_when: false
+
+    - name: Riavviare il nodo per garantire uno stato kernel completamente pulito
+      reboot:
+        msg: "Riavvio automatico post-pulizia Kubernetes"
+        connect_timeout: 5
+        reboot_timeout: 300
+        pre_reboot_delay: 2
+        post_reboot_delay: 15
+      when: reboot_after_cleanup | bool
+
+    - name: Messaggio di completamento nodo
+      debug:
+        msg: >-
+          Pulizia completata su {{ inventory_hostname }}.
+          {% if not (reboot_after_cleanup | bool) %}
+          Consigliato un reboot dei nodi prima o dopo la verifica per scaricare completamente moduli kernel/eBPF/namespace di rete.
+          {% endif %}
+          Eseguire ora: ansible-playbook -i hosts.ini verify-clean.yml
