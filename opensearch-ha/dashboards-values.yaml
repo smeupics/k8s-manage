@@ -1,0 +1,41 @@
+replicaCount: 1
+
+opensearchHosts: "https://opensearch-cluster-master:9200"
+
+nodeSelector:
+  node.kubernetes.io/microk8s-worker: microk8s-worker
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "384Mi"
+  limits:
+    cpu: "300m"
+    memory: "640Mi"
+
+config:
+  opensearch_dashboards.yml: |
+    server.name: opensearch-dashboards
+    server.host: "0.0.0.0"
+    opensearch.hosts: ["https://opensearch-cluster-master:9200"]
+    opensearch.ssl.verificationMode: none
+    opensearch.requestHeadersAllowlist: ["authorization", "securitytenant"]
+    opensearch_security.multitenancy.enabled: true
+    opensearch_security.readonly_mode.roles: ["kibana_read_only"]
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: search.smeupics.cloud
+      paths:
+        - path: /
+          backend:
+            serviceName: opensearch-dashboards
+            servicePort: 5601
+  tls:
+    - secretName: opensearch-dashboards-tls
+      hosts:
+        - search.smeupics.cloud

@@ -1,0 +1,58 @@
+clusterName: "opensearch-cluster"
+nodeGroup: "master"
+singleNode: false
+replicas: 3
+
+roles:
+  - "cluster_manager"
+  - "data"
+  - "ingest"
+
+opensearchJavaOpts: "-Xmx1g -Xms1g"
+
+resources:
+  requests:
+    cpu: "250m"
+    memory: "1536Mi"
+  limits:
+    cpu: "1000m"
+    memory: "2048Mi"
+
+nodeSelector:
+  node.kubernetes.io/microk8s-worker: microk8s-worker
+
+antiAffinity: "hard"
+antiAffinityTopologyKey: "kubernetes.io/hostname"
+
+persistence:
+  enabled: true
+  storageClass: "local-storage"
+  accessModes:
+    - ReadWriteOnce
+  size: 100Gi
+
+sysctlInit:
+  enabled: false
+
+extraEnvs:
+  - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin-secret
+        key: password
+
+config:
+  opensearch.yml: |
+    cluster.name: opensearch-cluster
+    network.host: 0.0.0.0
+    plugins.security.disabled: false
+    plugins.security.allow_unsafe_democertificates: true
+    plugins.security.ssl.http.enabled: true
+    plugins.security.ssl.transport.enabled: true
+    plugins.security.ssl.http.pemcert_filepath: esnode.pem
+    plugins.security.ssl.http.pemkey_filepath: esnode-key.pem
+    plugins.security.ssl.http.pemtrustedcas_filepath: root-ca.pem
+    plugins.security.ssl.transport.pemcert_filepath: esnode.pem
+    plugins.security.ssl.transport.pemkey_filepath: esnode-key.pem
+    plugins.security.ssl.transport.pemtrustedcas_filepath: root-ca.pem
+    plugins.security.ssl.transport.enforce_hostname_verification: false
