@@ -1,11 +1,11 @@
 ---
-- name: Configura Nginx come Reverse Proxy TCP per Kubernetes
+- name: Configura Nginx come Reverse Proxy TCP per Traefik HTTPS
   hosts: localhost 
   become: true
   vars:
-    # IP e porta del Master Node / Endpoint API interno
-    k8s_api_ip: "192.168.1.10"
-    k8s_api_port: 6443
+    # IP e porta di Traefik LoadBalancer (MetalLB)
+    k8s_api_ip: "192.168.1.200"
+    k8s_api_port: 443
     
     # Porta esposta dal Bastion Host verso l'esterno
     bastion_proxy_port: 8443
@@ -24,13 +24,13 @@
         insertafter: EOF
         block: |
           stream {
-              upstream kubernetes_api_server {
+              upstream traefik_https {
                   server {{ k8s_api_ip }}:{{ k8s_api_port }};
               }
 
               server {
                   listen {{ bastion_proxy_port }};
-                  proxy_pass kubernetes_api_server;
+                  proxy_pass traefik_https;
                   proxy_timeout 10m;
                   proxy_connect_timeout 2s;
               }
