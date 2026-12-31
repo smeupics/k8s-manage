@@ -55,6 +55,9 @@ config:
     opensearch_security.openid.scope: "openid profile email roles"
     opensearch_security.openid.logout_url: "https://authsrv.smeup.com/realms/master/protocol/openid-connect/logout"
     opensearch_security.openid.verify_hostnames: false
+    data_source.enabled: true
+    workspace.enabled: true
+    explore.enabled: true
 
 ingress:
   enabled: true
