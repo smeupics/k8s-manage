@@ -1,0 +1,246 @@
+---
+# ==============================================================================
+# PLAYBOOK DI VERIFICA E INSTALLAZIONE AGGIORNAMENTI DI SICUREZZA OS (MICROK8S HA)
+# Controlla su tutti i worker e tutti i master eventuali aggiornamenti di
+# sicurezza del sistema operativo (Ubuntu), li installa in modo controllato
+# (un nodo alla volta, serial: 1) e riavvia il nodo solo se necessario.
+# Dopo ogni nodo attende che MicroK8s e lo stato Kubernetes tornino Ready
+# prima di passare al nodo successivo.
+#
+# Esecuzione normale:
+#   ansible-playbook -i hosts.ini security-updates.yml
+#
+# Solo verifica (senza installazioni ne riavvii):
+#   ansible-playbook -i hosts.ini security-updates.yml -e check_only=true
+#
+# Disabilitare riavvio automatico:
+#   ansible-playbook -i hosts.ini security-updates.yml -e allow_reboot=false
+# ==============================================================================
+- name: Aggiornamenti di sicurezza OS - Worker (serial 1)
+  hosts: workers
+  serial: 1
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    check_only: false
+    allow_reboot: true
+    reboot_timeout: 600
+    k8s_check_master: "{{ groups['masters'][0] }}"
+    k8s_node_name: "{{ ansible_hostname | lower }}"
+
+  tasks:
+    - name: Aggiornare cache APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 0
+        lock_timeout: 300
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Verificare pacchetti di sicurezza aggiornabili
+      ansible.builtin.shell: |
+        set -o pipefail
+        apt-get -s upgrade 2>/dev/null | grep -E '^Inst .*security' || true
+      args:
+        executable: /bin/bash
+      register: sec_updates
+      changed_when: false
+
+    - name: Mostrare aggiornamenti di sicurezza rilevati
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} ({{ k8s_node_name }}):
+          {{ sec_updates.stdout_lines | length }} pacchetti di sicurezza disponibili
+          {% if sec_updates.stdout_lines | length > 0 %}: {{ sec_updates.stdout_lines }}{% endif %}
+
+    - name: Installare aggiornamenti di sicurezza tramite unattended-upgrade
+      ansible.builtin.command: unattended-upgrade -v
+      register: uu_result
+      changed_when: "'All upgrades installed' not in uu_result.stdout and 'No packages found' not in uu_result.stdout and (sec_updates.stdout_lines | length > 0)"
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - (sec_updates.stdout_lines | length) > 0
+
+    - name: Mostrare output unattended-upgrade
+      ansible.builtin.debug:
+        var: uu_result.stdout_lines
+      when:
+        - uu_result is defined
+        - uu_result.stdout_lines is defined
+        - (uu_result.stdout_lines | length) > 0
+
+    - name: Controllare se è richiesto un riavvio (/var/run/reboot-required)
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required_file
+
+    - name: Mostrare stato reboot-required
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: reboot_required={{ reboot_required_file.stat.exists }}"
+
+    - name: Riavviare il worker se necessario
+      ansible.builtin.reboot:
+        msg: "Riavvio automatico post-aggiornamenti di sicurezza (Ansible)"
+        connect_timeout: 15
+        pre_reboot_delay: 5
+        post_reboot_delay: 15
+        reboot_timeout: "{{ reboot_timeout }}"
+        test_command: uptime
+      when:
+        - not check_only | bool
+        - allow_reboot | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists
+
+    - name: Attendere che il servizio MicroK8s kubelite sia attivo sul worker
+      ansible.builtin.command: systemctl is-active snap.microk8s.daemon-kubelite
+      register: kubelite_status
+      changed_when: false
+      retries: 30
+      delay: 10
+      until: kubelite_status.stdout == "active"
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists or (sec_updates.stdout_lines | length) > 0
+
+    - name: Attendere che il nodo torni Ready nel cluster Kubernetes
+      ansible.builtin.shell: |
+        microk8s kubectl get node {{ k8s_node_name }} --no-headers | awk '{print $2}'
+      delegate_to: "{{ k8s_check_master }}"
+      become: true
+      register: node_ready
+      changed_when: false
+      retries: 30
+      delay: 10
+      until: node_ready.stdout | trim == "Ready"
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists or (sec_updates.stdout_lines | length) > 0
+
+
+- name: Aggiornamenti di sicurezza OS - Master (serial 1)
+  hosts: masters
+  serial: 1
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    check_only: false
+    allow_reboot: true
+    reboot_timeout: 600
+    k8s_check_master: "{{ groups['masters'][1] if inventory_hostname == groups['masters'][0] else groups['masters'][0] }}"
+    k8s_node_name: "{{ ansible_hostname | lower }}"
+
+  tasks:
+    - name: Aggiornare cache APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 0
+        lock_timeout: 300
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Verificare pacchetti di sicurezza aggiornabili
+      ansible.builtin.shell: |
+        set -o pipefail
+        apt-get -s upgrade 2>/dev/null | grep -E '^Inst .*security' || true
+      args:
+        executable: /bin/bash
+      register: sec_updates
+      changed_when: false
+
+    - name: Mostrare aggiornamenti di sicurezza rilevati
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} ({{ k8s_node_name }}):
+          {{ sec_updates.stdout_lines | length }} pacchetti di sicurezza disponibili
+          {% if sec_updates.stdout_lines | length > 0 %}: {{ sec_updates.stdout_lines }}{% endif %}
+
+    - name: Installare aggiornamenti di sicurezza tramite unattended-upgrade
+      ansible.builtin.command: unattended-upgrade -v
+      register: uu_result
+      changed_when: "'All upgrades installed' not in uu_result.stdout and 'No packages found' not in uu_result.stdout and (sec_updates.stdout_lines | length > 0)"
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - (sec_updates.stdout_lines | length) > 0
+
+    - name: Mostrare output unattended-upgrade
+      ansible.builtin.debug:
+        var: uu_result.stdout_lines
+      when:
+        - uu_result is defined
+        - uu_result.stdout_lines is defined
+        - (uu_result.stdout_lines | length) > 0
+
+    - name: Controllare se è richiesto un riavvio (/var/run/reboot-required)
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required_file
+
+    - name: Mostrare stato reboot-required
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: reboot_required={{ reboot_required_file.stat.exists }}"
+
+    - name: Riavviare il master se necessario
+      ansible.builtin.reboot:
+        msg: "Riavvio automatico post-aggiornamenti di sicurezza (Ansible)"
+        connect_timeout: 15
+        pre_reboot_delay: 5
+        post_reboot_delay: 15
+        reboot_timeout: "{{ reboot_timeout }}"
+        test_command: uptime
+      when:
+        - not check_only | bool
+        - allow_reboot | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists
+
+    - name: Attendere che MicroK8s sia pronto sul master
+      ansible.builtin.command: microk8s status --wait-ready --timeout 180
+      register: master_ready
+      changed_when: false
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists or (sec_updates.stdout_lines | length) > 0
+
+    - name: Attendere che il master torni Ready nel cluster Kubernetes
+      ansible.builtin.shell: |
+        microk8s kubectl get node {{ k8s_node_name }} --no-headers | awk '{print $2}'
+      delegate_to: "{{ k8s_check_master }}"
+      become: true
+      register: node_ready
+      changed_when: false
+      retries: 30
+      delay: 10
+      until: node_ready.stdout | trim == "Ready"
+      when:
+        - not check_only | bool
+        - not ansible_check_mode
+        - reboot_required_file.stat.exists or (sec_updates.stdout_lines | length) > 0
+
+
+- name: Riepilogo stato cluster post-aggiornamenti
+  hosts: masters[0]
+  become: true
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Stato nodi Kubernetes
+      ansible.builtin.command: microk8s kubectl get nodes -o wide
+      register: final_nodes
+      changed_when: false
+
+    - name: Stato high-availability MicroK8s
+      ansible.builtin.shell: microk8s status | grep -i 'high-availability:' || true
+      register: final_ha
+      changed_when: false
+
+    - name: Report finale
+      ansible.builtin.debug:
+        msg:
+          - "HA: {{ final_ha.stdout | trim }}"
+          - "{{ final_nodes.stdout_lines }}"
