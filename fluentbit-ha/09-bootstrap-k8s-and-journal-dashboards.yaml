@@ -1,0 +1,665 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-journal-obs-dashboards-payload
+  namespace: opensearch
+  labels:
+    app.kubernetes.io/name: fluent-bit-cluster-logs
+    app.kubernetes.io/component: dashboards
+data:
+  saved_objects.json: |
+    [
+      {
+        "type": "index-pattern",
+        "id": "k8s-logs-pattern",
+        "attributes": {
+          "title": "k8s-logs-*",
+          "timeFieldName": "@timestamp",
+          "fields": "[{\"name\": \"@timestamp\", \"type\": \"date\", \"esTypes\": [\"date\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"time\", \"type\": \"date\", \"esTypes\": [\"date\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"_index\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"_source\", \"type\": \"_source\", \"esTypes\": [\"text\"], \"searchable\": false, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"logtag\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"logtag.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"message\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"message.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"stream\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"stream.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.namespace_name\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.namespace_name.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.pod_name\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.pod_name.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.pod_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.pod_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.pod_ip\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.pod_ip.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.host\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.host.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.container_name\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.container_name.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.container_image\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.container_image.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.container_hash\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.container_hash.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.docker_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.docker_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.labels.app\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.labels.app.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.labels.k8s-app\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.labels.k8s-app.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.labels.app_kubernetes_io/name\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.labels.app_kubernetes_io/name.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.labels.app_kubernetes_io/component\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.labels.app_kubernetes_io/component.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"kubernetes.labels.app_kubernetes_io/instance\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"kubernetes.labels.app_kubernetes_io/instance.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"log_level\", \"type\": \"string\", \"scripted\": true, \"script\": \"if (doc[\\\"message.keyword\\\"].size() == 0) return \\\"Info\\\"; String m = doc[\\\"message.keyword\\\"].value.toLowerCase(); if (m.contains(\\\"fatal\\\") || m.contains(\\\"panic\\\") || m.contains(\\\"crit\\\")) return \\\"Critical\\\"; if (m.contains(\\\"error\\\") || m.contains(\\\"err \\\") || m.contains(\\\"exception\\\") || m.contains(\\\"failed\\\") || m.contains(\\\"failure\\\")) return \\\"Error\\\"; if (m.contains(\\\"warn\\\")) return \\\"Warning\\\"; if (m.contains(\\\"debug\\\") || m.contains(\\\"trace\\\")) return \\\"Debug\\\"; return \\\"Info\\\";\", \"lang\": \"painless\", \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": false}]"
+        }
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-md-guide",
+        "attributes": {
+          "title": "K8s Logs — Guida Rapida",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Guida Rapida\", \"type\": \"markdown\", \"params\": {\"fontSize\": 11, \"openLinksInNewTab\": false, \"markdown\": \"### Kubernetes Pod Logs \\u2014 Guida Rapida\\nLog dei container raccolti da Fluent Bit (`k8s-logs-*`, retention 14 giorni).\\n- **Livello rilevato**: `log_level` (`Critical`, `Error`, `Warning`, `Info`, `Debug`) estratto automaticamente da `message`.\\n- **Filtri rapidi**: `kubernetes.namespace_name.keyword: \\\"opensearch\\\"` \\u00b7 `stream.keyword: \\\"stderr\\\"` \\u00b7 `log_level: (\\\"Error\\\" or \\\"Critical\\\")`\"}, \"aggs\": []}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-kpi-total",
+        "attributes": {
+          "title": "K8s Logs — Totale Righe",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Totale Righe\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Totale Righe\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-kpi-pods",
+        "attributes": {
+          "title": "K8s Logs — Pod Attivi",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Pod Attivi\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"cardinality\", \"params\": {\"field\": \"kubernetes.pod_name.keyword\", \"customLabel\": \"Pod Attivi\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-kpi-stderr",
+        "attributes": {
+          "title": "K8s Logs — Righe stderr",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Righe stderr\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"stderr\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"stream.keyword: \\\"stderr\\\"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-kpi-errors",
+        "attributes": {
+          "title": "K8s Logs — Errori / Critici",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Errori / Critici\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Errori / Critici\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"log_level: (\\\"Error\\\" or \\\"Critical\\\")\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-timeline-ns",
+        "attributes": {
+          "title": "K8s Logs — Eventi nel Tempo per Namespace",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Eventi nel Tempo per Namespace\", \"type\": \"histogram\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"date_histogram\", \"params\": {\"field\": \"@timestamp\", \"timeRange\": null, \"useNormalizedOpenSearchInterval\": true, \"scaleMetricValues\": false, \"interval\": \"auto\", \"drop_partials\": false, \"min_doc_count\": 1, \"extended_bounds\": {}, \"customLabel\": \"Tempo\"}, \"schema\": \"segment\"}, {\"id\": \"3\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.namespace_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Namespace\"}, \"schema\": \"group\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"filter\": true, \"truncate\": 100}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"stacked\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-pie-level",
+        "attributes": {
+          "title": "K8s Logs — Livello Log",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Livello Log\", \"type\": \"pie\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"log_level\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 6, \"otherBucket\": true, \"otherBucketLabel\": \"Altro\", \"missingBucket\": true, \"missingBucketLabel\": \"N/D\", \"customLabel\": \"Livello\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"pie\", \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"isDonut\": true, \"labels\": {\"show\": false, \"values\": true, \"last_level\": true, \"truncate\": 100}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-pie-stream",
+        "attributes": {
+          "title": "K8s Logs — Stream (stdout / stderr)",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Stream (stdout / stderr)\", \"type\": \"pie\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"stream.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 4, \"otherBucket\": true, \"otherBucketLabel\": \"Altro\", \"missingBucket\": true, \"missingBucketLabel\": \"N/D\", \"customLabel\": \"Stream\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"pie\", \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"isDonut\": true, \"labels\": {\"show\": false, \"values\": true, \"last_level\": true, \"truncate\": 100}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-bar-hosts",
+        "attributes": {
+          "title": "K8s Logs — Log per Nodo",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Log per Nodo\", \"type\": \"horizontal_bar\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.host.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Nodo\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 200}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 75, \"filter\": true, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"normal\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": false, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-bar-pods",
+        "attributes": {
+          "title": "K8s Logs — Top Pod",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Top Pod\", \"type\": \"horizontal_bar\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.pod_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 12, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Pod\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 200}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 75, \"filter\": true, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"normal\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": false, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-bar-containers",
+        "attributes": {
+          "title": "K8s Logs — Top Container",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Top Container\", \"type\": \"horizontal_bar\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.container_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 12, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Container\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 200}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 75, \"filter\": true, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"normal\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": false, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "k8s-logs-table-summary",
+        "attributes": {
+          "title": "K8s Logs — Riepilogo Namespace / Container / Livello",
+          "visState": "{\"title\": \"K8s Logs \\u2014 Riepilogo Namespace / Container / Livello\", \"type\": \"table\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.namespace_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"customLabel\": \"Namespace\"}, \"schema\": \"bucket\"}, {\"id\": \"3\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"kubernetes.container_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"customLabel\": \"Container\"}, \"schema\": \"bucket\"}, {\"id\": \"4\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"log_level\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 6, \"customLabel\": \"Livello\"}, \"schema\": \"bucket\"}], \"params\": {\"perPage\": 10, \"showPartialRows\": false, \"showMetricsAtAllLevels\": false, \"showTotal\": true, \"totalFunc\": \"sum\", \"percentageCol\": \"\"}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "search",
+        "id": "k8s-logs-search",
+        "attributes": {
+          "title": "K8s Logs — Eventi Human-Readable",
+          "description": "Tabella log pod Kubernetes con namespace, pod, container, stream, livello e messaggio",
+          "hits": 0,
+          "columns": [
+            "kubernetes.namespace_name",
+            "kubernetes.pod_name",
+            "kubernetes.container_name",
+            "stream",
+            "log_level",
+            "message"
+          ],
+          "sort": [
+            [
+              "@timestamp",
+              "desc"
+            ]
+          ],
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"k8s-logs-pattern\", \"highlightAll\": true, \"version\": true, \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "dashboard",
+        "id": "k8s-logs-obs-dashboard",
+        "attributes": {
+          "title": "Kubernetes Pod Logs Overview",
+          "description": "Dashboard human-readable per log dei pod/container del cluster Kubernetes",
+          "hits": 0,
+          "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+          "panelsJSON": "[{\"gridData\": {\"x\": 0, \"y\": 0, \"w\": 48, \"h\": 5, \"i\": \"1\"}, \"panelIndex\": \"1\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_0\", \"embeddableConfig\": {\"hidePanelTitles\": true}}, {\"gridData\": {\"x\": 0, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"2\"}, \"panelIndex\": \"2\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_1\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 12, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"3\"}, \"panelIndex\": \"3\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_2\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 24, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"4\"}, \"panelIndex\": \"4\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_3\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 36, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"5\"}, \"panelIndex\": \"5\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_4\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 11, \"w\": 32, \"h\": 12, \"i\": \"6\"}, \"panelIndex\": \"6\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_5\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 32, \"y\": 11, \"w\": 16, \"h\": 12, \"i\": \"7\"}, \"panelIndex\": \"7\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_6\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"8\"}, \"panelIndex\": \"8\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_7\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 16, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"9\"}, \"panelIndex\": \"9\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_8\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 32, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"10\"}, \"panelIndex\": \"10\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_9\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 35, \"w\": 20, \"h\": 13, \"i\": \"11\"}, \"panelIndex\": \"11\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_10\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 20, \"y\": 35, \"w\": 28, \"h\": 13, \"i\": \"12\"}, \"panelIndex\": \"12\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_11\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 48, \"w\": 48, \"h\": 20, \"i\": \"13\"}, \"panelIndex\": \"13\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_12\", \"embeddableConfig\": {}}]",
+          "timeRestore": true,
+          "timeTo": "now",
+          "timeFrom": "now-24h",
+          "refreshInterval": {
+            "pause": false,
+            "value": 30000
+          },
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"query\": {\"language\": \"kuery\", \"query\": \"\"}, \"filter\": [], \"highlightAll\": true, \"version\": true}"
+          }
+        },
+        "references": [
+          {
+            "name": "panel_0",
+            "type": "visualization",
+            "id": "k8s-logs-md-guide"
+          },
+          {
+            "name": "panel_1",
+            "type": "visualization",
+            "id": "k8s-logs-kpi-total"
+          },
+          {
+            "name": "panel_2",
+            "type": "visualization",
+            "id": "k8s-logs-kpi-pods"
+          },
+          {
+            "name": "panel_3",
+            "type": "visualization",
+            "id": "k8s-logs-kpi-stderr"
+          },
+          {
+            "name": "panel_4",
+            "type": "visualization",
+            "id": "k8s-logs-kpi-errors"
+          },
+          {
+            "name": "panel_5",
+            "type": "visualization",
+            "id": "k8s-logs-timeline-ns"
+          },
+          {
+            "name": "panel_6",
+            "type": "visualization",
+            "id": "k8s-logs-pie-level"
+          },
+          {
+            "name": "panel_7",
+            "type": "visualization",
+            "id": "k8s-logs-pie-stream"
+          },
+          {
+            "name": "panel_8",
+            "type": "visualization",
+            "id": "k8s-logs-bar-hosts"
+          },
+          {
+            "name": "panel_9",
+            "type": "visualization",
+            "id": "k8s-logs-bar-pods"
+          },
+          {
+            "name": "panel_10",
+            "type": "visualization",
+            "id": "k8s-logs-bar-containers"
+          },
+          {
+            "name": "panel_11",
+            "type": "visualization",
+            "id": "k8s-logs-table-summary"
+          },
+          {
+            "name": "panel_12",
+            "type": "search",
+            "id": "k8s-logs-search"
+          }
+        ]
+      },
+      {
+        "type": "index-pattern",
+        "id": "node-journal-pattern",
+        "attributes": {
+          "title": "node-journal-*",
+          "timeFieldName": "@timestamp",
+          "fields": "[{\"name\": \"@timestamp\", \"type\": \"date\", \"esTypes\": [\"date\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"_index\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"_source\", \"type\": \"_source\", \"esTypes\": [\"text\"], \"searchable\": false, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"node_name\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"node_name.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"hostname\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"hostname.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"priority\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"priority.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"syslog_facility\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"syslog_facility.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"syslog_identifier\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"syslog_identifier.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"systemd_unit\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"systemd_unit.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"systemd_slice\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"systemd_slice.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"log_source\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"log_source.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"log_category\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"log_category.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"message\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"message.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"user_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"user_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"uid\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"uid.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"gid\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"gid.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"pid\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"pid.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"comm\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"comm.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"exe\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"exe.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"cmdline\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"cmdline.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"session_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"session_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"transport\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"transport.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"runtime_scope\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"runtime_scope.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"unit\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"unit.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"user_unit\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"user_unit.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"boot_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"boot_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"machine_id\", \"type\": \"string\", \"esTypes\": [\"text\"], \"searchable\": true, \"aggregatable\": false, \"readFromDocValues\": false}, {\"name\": \"machine_id.keyword\", \"type\": \"string\", \"esTypes\": [\"keyword\"], \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": true}, {\"name\": \"priority_label\", \"type\": \"string\", \"scripted\": true, \"script\": \"if (doc[\\\"priority.keyword\\\"].size() == 0) return \\\"Unknown\\\"; String p = doc[\\\"priority.keyword\\\"].value; if (p.equals(\\\"0\\\")) return \\\"0 - Emergency\\\"; if (p.equals(\\\"1\\\")) return \\\"1 - Alert\\\"; if (p.equals(\\\"2\\\")) return \\\"2 - Critical\\\"; if (p.equals(\\\"3\\\")) return \\\"3 - Error\\\"; if (p.equals(\\\"4\\\")) return \\\"4 - Warning\\\"; if (p.equals(\\\"5\\\")) return \\\"5 - Notice\\\"; if (p.equals(\\\"6\\\")) return \\\"6 - Info\\\"; if (p.equals(\\\"7\\\")) return \\\"7 - Debug\\\"; return \\\"Unknown\\\";\", \"lang\": \"painless\", \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": false}, {\"name\": \"facility_label\", \"type\": \"string\", \"scripted\": true, \"script\": \"if (doc[\\\"syslog_facility.keyword\\\"].size() == 0) return \\\"unknown\\\"; try { int f = Integer.parseInt(doc[\\\"syslog_facility.keyword\\\"].value); String[] names = new String[]{\\\"kern\\\",\\\"user\\\",\\\"mail\\\",\\\"daemon\\\",\\\"auth\\\",\\\"syslog\\\",\\\"lpr\\\",\\\"news\\\",\\\"uucp\\\",\\\"cron\\\",\\\"authpriv\\\",\\\"ftp\\\",\\\"ntp\\\",\\\"audit\\\",\\\"alert\\\",\\\"clock\\\",\\\"local0\\\",\\\"local1\\\",\\\"local2\\\",\\\"local3\\\",\\\"local4\\\",\\\"local5\\\",\\\"local6\\\",\\\"local7\\\"}; return (f >= 0 && f < names.length) ? names[f] : \\\"other\\\"; } catch (Exception e) { return \\\"unknown\\\"; }\", \"lang\": \"painless\", \"searchable\": true, \"aggregatable\": true, \"readFromDocValues\": false}]"
+        }
+      },
+      {
+        "type": "visualization",
+        "id": "journal-md-guide",
+        "attributes": {
+          "title": "Node Journal — Guida Rapida",
+          "visState": "{\"title\": \"Node Journal \\u2014 Guida Rapida\", \"type\": \"markdown\", \"params\": {\"fontSize\": 11, \"openLinksInNewTab\": false, \"markdown\": \"### Cluster Nodes Journal \\u2014 Guida Rapida\\nLog `systemd`/journal dei nodi master e worker (`node-journal-*`, retention 14 giorni).\\n- **Severit\\u00e0 e Facility leggibili**: `priority_label` (`0 - Emergency` \\u2026 `7 - Debug`) e `facility_label` (`auth`, `authpriv`, `daemon`, `cron`, ecc.).\\n- **Filtri rapidi**: `log_category.keyword: (\\\"auth\\\" or \\\"security\\\")` \\u00b7 `syslog_identifier.keyword: (\\\"sshd\\\" or \\\"sudo\\\")` \\u00b7 `syslog_identifier.keyword: microk8s.*`\"}, \"aggs\": []}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-kpi-total",
+        "attributes": {
+          "title": "Node Journal — Totale Eventi",
+          "visState": "{\"title\": \"Node Journal \\u2014 Totale Eventi\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Totale Eventi\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-kpi-nodes",
+        "attributes": {
+          "title": "Node Journal — Nodi Attivi",
+          "visState": "{\"title\": \"Node Journal \\u2014 Nodi Attivi\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"cardinality\", \"params\": {\"field\": \"node_name.keyword\", \"customLabel\": \"Nodi Attivi\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-kpi-auth",
+        "attributes": {
+          "title": "Node Journal — Auth / Security",
+          "visState": "{\"title\": \"Node Journal \\u2014 Auth / Security\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Auth / Security\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"log_category.keyword: (\\\"auth\\\" or \\\"security\\\")\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-kpi-warn-err",
+        "attributes": {
+          "title": "Node Journal — Warning / Errori",
+          "visState": "{\"title\": \"Node Journal \\u2014 Warning / Errori\", \"type\": \"metric\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Warning / Errori (0\\u20134)\"}, \"schema\": \"metric\"}], \"params\": {\"addTooltip\": true, \"addLegend\": false, \"type\": \"metric\", \"metric\": {\"percentageMode\": false, \"useRanges\": false, \"colorSchema\": \"Green to Red\", \"metricColorMode\": \"None\", \"colorsRange\": [{\"from\": 0, \"to\": 10000}], \"labels\": {\"show\": true}, \"invertColors\": false, \"style\": {\"bgFill\": \"#000\", \"bgColor\": false, \"labelColor\": false, \"subText\": \"\", \"fontSize\": 36}}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"priority_label: (\\\"0 - Emergency\\\" or \\\"1 - Alert\\\" or \\\"2 - Critical\\\" or \\\"3 - Error\\\" or \\\"4 - Warning\\\")\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-timeline-priority",
+        "attributes": {
+          "title": "Node Journal — Eventi nel Tempo per Severità",
+          "visState": "{\"title\": \"Node Journal \\u2014 Eventi nel Tempo per Severit\\u00e0\", \"type\": \"histogram\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"date_histogram\", \"params\": {\"field\": \"@timestamp\", \"timeRange\": null, \"useNormalizedOpenSearchInterval\": true, \"scaleMetricValues\": false, \"interval\": \"auto\", \"drop_partials\": false, \"min_doc_count\": 1, \"extended_bounds\": {}, \"customLabel\": \"Tempo\"}, \"schema\": \"segment\"}, {\"id\": \"3\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"priority_label\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 8, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Severit\\u00e0\"}, \"schema\": \"group\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"filter\": true, \"truncate\": 100}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"stacked\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-pie-facility",
+        "attributes": {
+          "title": "Node Journal — Facility",
+          "visState": "{\"title\": \"Node Journal \\u2014 Facility\", \"type\": \"pie\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"facility_label\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 12, \"otherBucket\": true, \"otherBucketLabel\": \"Altro\", \"missingBucket\": true, \"missingBucketLabel\": \"N/D\", \"customLabel\": \"Facility\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"pie\", \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"isDonut\": true, \"labels\": {\"show\": false, \"values\": true, \"last_level\": true, \"truncate\": 100}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-pie-category",
+        "attributes": {
+          "title": "Node Journal — Categoria",
+          "visState": "{\"title\": \"Node Journal \\u2014 Categoria\", \"type\": \"pie\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"log_category.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 8, \"otherBucket\": true, \"otherBucketLabel\": \"Altro\", \"missingBucket\": true, \"missingBucketLabel\": \"N/D\", \"customLabel\": \"Categoria\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"pie\", \"addTooltip\": true, \"addLegend\": true, \"legendPosition\": \"right\", \"isDonut\": true, \"labels\": {\"show\": false, \"values\": true, \"last_level\": true, \"truncate\": 100}}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-bar-nodes",
+        "attributes": {
+          "title": "Node Journal — Eventi per Nodo",
+          "visState": "{\"title\": \"Node Journal \\u2014 Eventi per Nodo\", \"type\": \"horizontal_bar\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"node_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Nodo\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 200}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 75, \"filter\": true, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"normal\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": false, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-bar-ident",
+        "attributes": {
+          "title": "Node Journal — Top Servizi",
+          "visState": "{\"title\": \"Node Journal \\u2014 Top Servizi\", \"type\": \"horizontal_bar\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"syslog_identifier.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 12, \"otherBucket\": false, \"missingBucket\": false, \"customLabel\": \"Servizio\"}, \"schema\": \"segment\"}], \"params\": {\"type\": \"histogram\", \"grid\": {\"categoryLines\": false}, \"categoryAxes\": [{\"id\": \"CategoryAxis-1\", \"type\": \"category\", \"position\": \"left\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\"}, \"labels\": {\"show\": true, \"rotate\": 0, \"filter\": false, \"truncate\": 200}, \"title\": {}}], \"valueAxes\": [{\"id\": \"ValueAxis-1\", \"name\": \"LeftAxis-1\", \"type\": \"value\", \"position\": \"bottom\", \"show\": true, \"style\": {}, \"scale\": {\"type\": \"linear\", \"mode\": \"normal\"}, \"labels\": {\"show\": true, \"rotate\": 75, \"filter\": true, \"truncate\": 100}, \"title\": {\"text\": \"Eventi\"}}], \"seriesParams\": [{\"show\": true, \"type\": \"histogram\", \"mode\": \"normal\", \"data\": {\"label\": \"Eventi\", \"id\": \"1\"}, \"valueAxis\": \"ValueAxis-1\", \"drawLinesBetweenPoints\": true, \"lineWidth\": 2, \"showCircles\": true}], \"addTooltip\": true, \"addLegend\": false, \"legendPosition\": \"right\", \"times\": [], \"addTimeMarker\": false}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "visualization",
+        "id": "journal-table-summary",
+        "attributes": {
+          "title": "Node Journal — Riepilogo Nodo / Severità / Servizio",
+          "visState": "{\"title\": \"Node Journal \\u2014 Riepilogo Nodo / Severit\\u00e0 / Servizio\", \"type\": \"table\", \"aggs\": [{\"id\": \"1\", \"enabled\": true, \"type\": \"count\", \"params\": {\"customLabel\": \"Eventi\"}, \"schema\": \"metric\"}, {\"id\": \"2\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"node_name.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"customLabel\": \"Nodo\"}, \"schema\": \"bucket\"}, {\"id\": \"3\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"priority_label\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 8, \"customLabel\": \"Severit\\u00e0\"}, \"schema\": \"bucket\"}, {\"id\": \"4\", \"enabled\": true, \"type\": \"terms\", \"params\": {\"field\": \"syslog_identifier.keyword\", \"orderBy\": \"1\", \"order\": \"desc\", \"size\": 10, \"customLabel\": \"Servizio\"}, \"schema\": \"bucket\"}], \"params\": {\"perPage\": 10, \"showPartialRows\": false, \"showMetricsAtAllLevels\": false, \"showTotal\": true, \"totalFunc\": \"sum\", \"percentageCol\": \"\"}}",
+          "uiStateJSON": "{}",
+          "description": "",
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "search",
+        "id": "journal-search",
+        "attributes": {
+          "title": "Node Journal — Eventi Human-Readable",
+          "description": "Tabella log systemd/journal dei nodi Kubernetes con severità, facility, categoria, servizio e messaggio",
+          "hits": 0,
+          "columns": [
+            "node_name",
+            "priority_label",
+            "facility_label",
+            "log_category",
+            "syslog_identifier",
+            "user_id",
+            "message"
+          ],
+          "sort": [
+            [
+              "@timestamp",
+              "desc"
+            ]
+          ],
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"index\": \"node-journal-pattern\", \"highlightAll\": true, \"version\": true, \"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+          }
+        },
+        "references": []
+      },
+      {
+        "type": "dashboard",
+        "id": "node-journal-obs-dashboard",
+        "attributes": {
+          "title": "Cluster Nodes Journal Overview",
+          "description": "Dashboard human-readable per systemd journal dei nodi master e worker del cluster Kubernetes",
+          "hits": 0,
+          "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+          "panelsJSON": "[{\"gridData\": {\"x\": 0, \"y\": 0, \"w\": 48, \"h\": 5, \"i\": \"1\"}, \"panelIndex\": \"1\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_0\", \"embeddableConfig\": {\"hidePanelTitles\": true}}, {\"gridData\": {\"x\": 0, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"2\"}, \"panelIndex\": \"2\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_1\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 12, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"3\"}, \"panelIndex\": \"3\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_2\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 24, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"4\"}, \"panelIndex\": \"4\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_3\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 36, \"y\": 5, \"w\": 12, \"h\": 6, \"i\": \"5\"}, \"panelIndex\": \"5\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_4\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 11, \"w\": 32, \"h\": 12, \"i\": \"6\"}, \"panelIndex\": \"6\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_5\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 32, \"y\": 11, \"w\": 16, \"h\": 12, \"i\": \"7\"}, \"panelIndex\": \"7\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_6\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"8\"}, \"panelIndex\": \"8\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_7\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 16, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"9\"}, \"panelIndex\": \"9\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_8\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 32, \"y\": 23, \"w\": 16, \"h\": 12, \"i\": \"10\"}, \"panelIndex\": \"10\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_9\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 35, \"w\": 48, \"h\": 13, \"i\": \"11\"}, \"panelIndex\": \"11\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_10\", \"embeddableConfig\": {}}, {\"gridData\": {\"x\": 0, \"y\": 48, \"w\": 48, \"h\": 20, \"i\": \"12\"}, \"panelIndex\": \"12\", \"version\": \"7.3.0\", \"panelRefName\": \"panel_11\", \"embeddableConfig\": {}}]",
+          "timeRestore": true,
+          "timeTo": "now",
+          "timeFrom": "now-24h",
+          "refreshInterval": {
+            "pause": false,
+            "value": 30000
+          },
+          "version": 1,
+          "kibanaSavedObjectMeta": {
+            "searchSourceJSON": "{\"query\": {\"language\": \"kuery\", \"query\": \"\"}, \"filter\": [], \"highlightAll\": true, \"version\": true}"
+          }
+        },
+        "references": [
+          {
+            "name": "panel_0",
+            "type": "visualization",
+            "id": "journal-md-guide"
+          },
+          {
+            "name": "panel_1",
+            "type": "visualization",
+            "id": "journal-kpi-total"
+          },
+          {
+            "name": "panel_2",
+            "type": "visualization",
+            "id": "journal-kpi-nodes"
+          },
+          {
+            "name": "panel_3",
+            "type": "visualization",
+            "id": "journal-kpi-auth"
+          },
+          {
+            "name": "panel_4",
+            "type": "visualization",
+            "id": "journal-kpi-warn-err"
+          },
+          {
+            "name": "panel_5",
+            "type": "visualization",
+            "id": "journal-timeline-priority"
+          },
+          {
+            "name": "panel_6",
+            "type": "visualization",
+            "id": "journal-pie-facility"
+          },
+          {
+            "name": "panel_7",
+            "type": "visualization",
+            "id": "journal-pie-category"
+          },
+          {
+            "name": "panel_8",
+            "type": "visualization",
+            "id": "journal-bar-nodes"
+          },
+          {
+            "name": "panel_9",
+            "type": "visualization",
+            "id": "journal-bar-ident"
+          },
+          {
+            "name": "panel_10",
+            "type": "visualization",
+            "id": "journal-table-summary"
+          },
+          {
+            "name": "panel_11",
+            "type": "search",
+            "id": "journal-search"
+          }
+        ]
+      }
+    ]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k8s-journal-obs-dashboards-bootstrap
+  namespace: opensearch
+  labels:
+    app.kubernetes.io/name: fluent-bit-cluster-logs
+    app.kubernetes.io/component: dashboards-bootstrap
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: payload
+          configMap:
+            name: k8s-journal-obs-dashboards-payload
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          env:
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: username
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: password
+          volumeMounts:
+            - name: payload
+              mountPath: /payload
+              readOnly: true
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              OSD_URL="http://opensearch-dashboards.opensearch.svc.cluster.local:5601"
+              AUTH="${OPENSEARCH_USERNAME}:${OPENSEARCH_PASSWORD}"
+              WS_ID="11qSPM"
+
+              echo "=== 1. Bulk create/overwrite k8s-logs & node-journal dashboards in workspace ${WS_ID} ==="
+              curl -s -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OSD_URL}/w/${WS_ID}/api/saved_objects/_bulk_create?overwrite=true" \
+                -H "osd-xsrf: true" \
+                -H "Content-Type: application/json" \
+                --data-binary @/payload/saved_objects.json
+              echo
+
+              echo "=== 2. Verify dashboards in workspace ${WS_ID} ==="
+              curl -s -u "$AUTH" \
+                -H "osd-xsrf: true" \
+                "${OSD_URL}/w/${WS_ID}/api/saved_objects/_find?type=dashboard&per_page=50"
+              echo
+              echo "=== DONE ==="
