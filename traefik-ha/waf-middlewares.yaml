@@ -1,0 +1,70 @@
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: traefik
+spec:
+  headers:
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    stsPreload: false
+    contentTypeNosniff: true
+    browserXssFilter: false
+    customFrameOptionsValue: SAMEORIGIN
+    referrerPolicy: strict-origin-when-cross-origin
+    permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+    customResponseHeaders:
+      Server: ""
+      X-Powered-By: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: crowdsec-bouncer
+  namespace: traefik
+spec:
+  plugin:
+    crowdsec-bouncer:
+      enabled: true
+      logLevel: INFO
+      crowdsecMode: stream
+      crowdsecLapiScheme: http
+      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080
+      crowdsecLapiKeyFile: /etc/traefik/crowdsec/BOUNCER_KEY_traefik
+      updateIntervalSeconds: 60
+      defaultDecisionSeconds: 60
+      httpTimeoutSeconds: 10
+      clientTrustedIPs:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.1.0/24
+      forwardedHeadersTrustedIPs:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.1.0/24
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: coraza-waf
+  namespace: traefik
+spec:
+  plugin:
+    coraza:
+      directives:
+        - SecRuleEngine DetectionOnly
+        - SecRequestBodyAccess On
+        - SecRequestBodyLimit 13107200
+        - SecRequestBodyNoFilesLimit 131072
+        - SecResponseBodyAccess Off
+        - SecAuditEngine RelevantOnly
+        - SecAuditLogRelevantStatus "^(?:5[0-9]{2}|40[0-35-9]|4[1-9][0-9])$"
+        - SecAuditLogParts ABIJDEFHKZ
+        - SecAuditLogType Serial
+        - SecAuditLog /dev/stdout
+        - SecAuditLogFormat JSON
+        - Include @crs-setup.conf.example
+        - Include @owasp_crs/*.conf
+        # Rule di test innocua per verifica end-to-end del WAF (logga in DetectionOnly)
+        - SecRule REQUEST_URI "@contains /__waf_test__" "id:900001,phase:1,log,auditlog,msg:'Coraza WAF smoke test hit',severity:NOTICE,deny,status:403"

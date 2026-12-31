@@ -12,6 +12,17 @@ server:
   nodeSelector:
     node.kubernetes.io/microk8s-worker: microk8s-worker
 
+  volumes:
+    - name: auto-unseal-key
+      secret:
+        secretName: openbao-auto-unseal-key
+        defaultMode: 0400
+
+  volumeMounts:
+    - name: auto-unseal-key
+      mountPath: /openbao/secrets
+      readOnly: true
+
   affinity: |
     podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
@@ -77,6 +88,11 @@ server:
           retry_join {
             leader_api_addr = "http://openbao-2.openbao-internal:8200"
           }
+        }
+
+        seal "static" {
+          current_key_id = "20261231-1"
+          current_key    = "file:///openbao/secrets/unseal-20261231-1.key"
         }
 
         service_registration "kubernetes" {}
