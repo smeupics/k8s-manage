@@ -21,6 +21,11 @@ resources:
 nodeSelector:
   node.kubernetes.io/microk8s-worker: microk8s-worker
 
+hostAliases:
+  - ip: "192.168.1.200"
+    hostnames:
+      - "authsrv.smeup.com"
+
 antiAffinity: "hard"
 antiAffinityTopologyKey: "kubernetes.io/hostname"
 

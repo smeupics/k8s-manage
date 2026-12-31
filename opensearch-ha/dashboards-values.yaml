@@ -5,6 +5,11 @@ opensearchHosts: "https://opensearch-cluster-master:9200"
 nodeSelector:
   node.kubernetes.io/microk8s-worker: microk8s-worker
 
+hostAliases:
+  - ip: "192.168.1.200"
+    hostnames:
+      - "authsrv.smeup.com"
+
 resources:
   requests:
     cpu: "100m"
@@ -24,6 +29,13 @@ extraEnvs:
       secretKeyRef:
         name: opensearch-admin-secret
         key: password
+  - name: OPENSEARCH_SECURITY_OPENID_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-oidc-secret
+        key: client-secret
+  - name: NODE_TLS_REJECT_UNAUTHORIZED
+    value: "0"
 
 config:
   opensearch_dashboards.yml: |
@@ -34,6 +46,15 @@ config:
     opensearch.requestHeadersAllowlist: ["authorization", "securitytenant"]
     opensearch_security.multitenancy.enabled: true
     opensearch_security.readonly_mode.roles: ["kibana_read_only"]
+    opensearch_security.auth.type: ["basicauth", "openid"]
+    opensearch_security.auth.multiple_auth_enabled: true
+    opensearch_security.openid.connect_url: "https://authsrv.smeup.com/realms/master/.well-known/openid-configuration"
+    opensearch_security.openid.client_id: "opensearch-dashboards"
+    opensearch_security.openid.client_secret: "${OPENSEARCH_SECURITY_OPENID_CLIENT_SECRET}"
+    opensearch_security.openid.base_redirect_url: "https://search.smeupics.cloud"
+    opensearch_security.openid.scope: "openid profile email roles"
+    opensearch_security.openid.logout_url: "https://authsrv.smeup.com/realms/master/protocol/openid-connect/logout"
+    opensearch_security.openid.verify_hostnames: false
 
 ingress:
   enabled: true
