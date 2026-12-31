@@ -1,0 +1,101 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fluent-bit-k8s-audit-bootstrap
+  namespace: opensearch
+  labels:
+    app.kubernetes.io/name: fluent-bit-k8s-audit
+    app.kubernetes.io/component: bootstrap
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          env:
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: username
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              OS_URL="https://opensearch-cluster-master.opensearch.svc.cluster.local:9200"
+              OSD_URL="http://opensearch-dashboards.opensearch.svc.cluster.local:5601"
+              AUTH="${OPENSEARCH_USERNAME}:${OPENSEARCH_PASSWORD}"
+
+              echo "=== 1. Create ISM policy k8s-audit-retention-30d ==="
+              HTTP_CODE=$(curl -sk -u "$AUTH" -o /tmp/ism_get.json -w "%{http_code}" \
+                "${OS_URL}/_plugins/_ism/policies/k8s-audit-retention-30d")
+              if [ "$HTTP_CODE" = "200" ]; then
+                echo "ISM policy k8s-audit-retention-30d already exists (HTTP 200)."
+              else
+                curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                  -X PUT "${OS_URL}/_plugins/_ism/policies/k8s-audit-retention-30d" \
+                  -H "Content-Type: application/json" \
+                  -d '{
+                    "policy": {
+                      "description": "Retention policy for k8s-audit-* indices: delete after 30 days",
+                      "default_state": "hot",
+                      "states": [
+                        {
+                          "name": "hot",
+                          "actions": [],
+                          "transitions": [
+                            {
+                              "state_name": "delete",
+                              "conditions": {
+                                "min_index_age": "30d"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "delete",
+                          "actions": [
+                            {
+                              "delete": {}
+                            }
+                          ],
+                          "transitions": []
+                        }
+                      ],
+                      "ism_template": [
+                        {
+                          "index_patterns": ["k8s-audit-*"],
+                          "priority": 100
+                        }
+                      ]
+                    }
+                  }'
+              fi
+
+              echo "=== 2. Attach ISM policy to existing k8s-audit-* indices ==="
+              curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OS_URL}/_plugins/_ism/add/k8s-audit-*" \
+                -H "Content-Type: application/json" \
+                -d '{"policy_id": "k8s-audit-retention-30d"}'
+
+              echo "=== 3. Create Index Pattern k8s-audit-* in OpenSearch Dashboards ==="
+              curl -s -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OSD_URL}/api/saved_objects/index-pattern/k8s-audit-pattern?overwrite=true" \
+                -H "osd-xsrf: true" \
+                -H "securitytenant: global" \
+                -H "Content-Type: application/json" \
+                -d '{"attributes":{"title":"k8s-audit-*","timeFieldName":"@timestamp"}}'
+
+              echo "=== 4. List all log indices ==="
+              curl -sk -u "$AUTH" "${OS_URL}/_cat/indices/syslog-*,node-journal-*,k8s-audit-*?v"
+              echo
+              echo "=== DONE ==="

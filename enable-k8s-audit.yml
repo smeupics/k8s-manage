@@ -1,0 +1,143 @@
+---
+- name: Enable low-noise Kubernetes API audit logging on MicroK8s masters (rolling)
+  hosts: masters
+  become: true
+  serial: 1
+  vars:
+    audit_log_dir: /var/log/kubernetes/audit
+    audit_policy_path: /var/snap/microk8s/current/args/audit-policy.yaml
+    apiserver_args_path: /var/snap/microk8s/current/args/kube-apiserver
+
+  tasks:
+    - name: Create Kubernetes audit log directory
+      ansible.builtin.file:
+        path: "{{ audit_log_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Deploy security-focused Kubernetes audit policy
+      ansible.builtin.copy:
+        dest: "{{ audit_policy_path }}"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          apiVersion: audit.k8s.io/v1
+          kind: Policy
+          # Omit RequestReceived so each event generates a single line on completion.
+          omitStages:
+            - "RequestReceived"
+          rules:
+            # Drop health/readiness/metrics endpoints
+            - level: None
+              nonResourceURLs:
+                - /healthz*
+                - /readyz*
+                - /livez*
+                - /metrics
+                - /version
+                - /api
+                - /apis
+
+            # Drop high-volume status/lease/event noise
+            - level: None
+              resources:
+                - group: ""
+                  resources: ["events"]
+                - group: "coordination.k8s.io"
+                  resources: ["leases"]
+                - group: ""
+                  resources: ["endpoints"]
+                - group: "discovery.k8s.io"
+                  resources: ["endpointslices"]
+                - group: ""
+                  resources: ["nodes/status", "pods/status"]
+
+            # Drop read-only calls on non-sensitive resources
+            - level: None
+              verbs: ["get", "list", "watch"]
+              resources:
+                - group: ""
+                  resources: ["configmaps", "pods", "services", "namespaces", "nodes", "serviceaccounts", "persistentvolumes", "persistentvolumeclaims"]
+                - group: "apps"
+                  resources: ["deployments", "daemonsets", "statefulsets", "replicasets"]
+                - group: "batch"
+                  resources: ["jobs", "cronjobs"]
+
+            # Always audit Secrets access/mutations at Metadata level (never log secret bodies)
+            - level: Metadata
+              resources:
+                - group: ""
+                  resources: ["secrets"]
+
+            # Audit interactive pod access & token creation at Metadata level
+            - level: Metadata
+              resources:
+                - group: ""
+                  resources: ["pods/exec", "pods/attach", "pods/portforward", "serviceaccounts/token"]
+
+            # Audit RBAC & admission/security policy mutations with Request body
+            - level: Request
+              verbs: ["create", "update", "patch", "delete", "deletecollection"]
+              resources:
+                - group: "rbac.authorization.k8s.io"
+                  resources: ["clusterroles", "clusterrolebindings", "roles", "rolebindings"]
+                - group: "admissionregistration.k8s.io"
+                  resources: ["validatingwebhookconfigurations", "mutatingwebhookconfigurations"]
+                - group: "networking.k8s.io"
+                  resources: ["networkpolicies"]
+                - group: ""
+                  resources: ["serviceaccounts", "namespaces"]
+
+            # Audit all other mutations at Metadata level
+            - level: Metadata
+              verbs: ["create", "update", "patch", "delete", "deletecollection"]
+
+            # Drop everything else (routine reads/watches)
+            - level: None
+      register: audit_policy_file
+
+    - name: Configure audit flags in MicroK8s kube-apiserver args
+      ansible.builtin.blockinfile:
+        path: "{{ apiserver_args_path }}"
+        marker: "# {mark} ANSIBLE MANAGED K8S AUDIT LOGGING"
+        block: |
+          --audit-policy-file=${SNAP_DATA}/args/audit-policy.yaml
+          --audit-log-path={{ audit_log_dir }}/audit.log
+          --audit-log-maxage=7
+          --audit-log-maxbackup=3
+          --audit-log-maxsize=50
+      register: apiserver_args
+
+    - name: Restart kubelite on master when audit config changed
+      ansible.builtin.systemd:
+        name: snap.microk8s.daemon-kubelite
+        state: restarted
+      when: audit_policy_file.changed or apiserver_args.changed
+
+    - name: Wait for MicroK8s API readiness on master
+      ansible.builtin.command:
+        cmd: microk8s status --wait-ready --timeout 180
+      changed_when: false
+      when: audit_policy_file.changed or apiserver_args.changed
+
+    - name: Determine delegate master for Ready check
+      ansible.builtin.set_fact:
+        ready_check_master: "{{ groups['masters'][1] if inventory_hostname == groups['masters'][0] else groups['masters'][0] }}"
+
+    - name: Wait for master node to report Ready
+      ansible.builtin.command:
+        cmd: "microk8s kubectl get node {{ ansible_hostname | lower }} -o jsonpath='{.status.conditions[?(@.type==\"Ready\")].status}'"
+      delegate_to: "{{ ready_check_master }}"
+      register: node_ready
+      retries: 20
+      delay: 6
+      until: node_ready.stdout == "True"
+      changed_when: false
+
+    - name: Verify audit log file is created
+      ansible.builtin.wait_for:
+        path: "{{ audit_log_dir }}/audit.log"
+        timeout: 60

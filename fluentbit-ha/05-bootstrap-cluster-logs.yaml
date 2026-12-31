@@ -1,0 +1,109 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fluent-bit-cluster-logs-bootstrap
+  namespace: opensearch
+  labels:
+    app.kubernetes.io/name: fluent-bit-cluster-logs
+    app.kubernetes.io/component: bootstrap
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          env:
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: username
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              OS_URL="https://opensearch-cluster-master.opensearch.svc.cluster.local:9200"
+              OSD_URL="http://opensearch-dashboards.opensearch.svc.cluster.local:5601"
+              AUTH="${OPENSEARCH_USERNAME}:${OPENSEARCH_PASSWORD}"
+
+              echo "=== 1. Create ISM policy k8s-logs-retention-14d ==="
+              HTTP_CODE=$(curl -sk -u "$AUTH" -o /tmp/ism_get.json -w "%{http_code}" \
+                "${OS_URL}/_plugins/_ism/policies/k8s-logs-retention-14d")
+              if [ "$HTTP_CODE" = "200" ]; then
+                echo "ISM policy k8s-logs-retention-14d already exists (HTTP 200)."
+              else
+                curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                  -X PUT "${OS_URL}/_plugins/_ism/policies/k8s-logs-retention-14d" \
+                  -H "Content-Type: application/json" \
+                  -d '{
+                    "policy": {
+                      "description": "Retention policy for k8s-logs-* and node-journal-* indices: delete after 14 days",
+                      "default_state": "hot",
+                      "states": [
+                        {
+                          "name": "hot",
+                          "actions": [],
+                          "transitions": [
+                            {
+                              "state_name": "delete",
+                              "conditions": {
+                                "min_index_age": "14d"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "delete",
+                          "actions": [
+                            {
+                              "delete": {}
+                            }
+                          ],
+                          "transitions": []
+                        }
+                      ],
+                      "ism_template": [
+                        {
+                          "index_patterns": ["k8s-logs-*", "node-journal-*"],
+                          "priority": 100
+                        }
+                      ]
+                    }
+                  }'
+              fi
+
+              echo "=== 2. Attach ISM policy to existing k8s-logs-* and node-journal-* indices ==="
+              curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OS_URL}/_plugins/_ism/add/k8s-logs-*,node-journal-*" \
+                -H "Content-Type: application/json" \
+                -d '{"policy_id": "k8s-logs-retention-14d"}'
+
+              echo "=== 3. Create Index Pattern k8s-logs-* in OpenSearch Dashboards ==="
+              curl -s -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OSD_URL}/api/saved_objects/index-pattern/k8s-logs-pattern?overwrite=true" \
+                -H "osd-xsrf: true" \
+                -H "securitytenant: global" \
+                -H "Content-Type: application/json" \
+                -d '{"attributes":{"title":"k8s-logs-*","timeFieldName":"@timestamp"}}'
+
+              echo "=== 4. Create Index Pattern node-journal-* in OpenSearch Dashboards ==="
+              curl -s -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OSD_URL}/api/saved_objects/index-pattern/node-journal-pattern?overwrite=true" \
+                -H "osd-xsrf: true" \
+                -H "securitytenant: global" \
+                -H "Content-Type: application/json" \
+                -d '{"attributes":{"title":"node-journal-*","timeFieldName":"@timestamp"}}'
+
+              echo "=== 5. Check all log indices ==="
+              curl -sk -u "$AUTH" "${OS_URL}/_cat/indices/syslog-*,k8s-logs-*,node-journal-*?v"
+              echo
+              echo "=== DONE ==="

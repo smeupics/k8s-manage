@@ -1,0 +1,112 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fluent-bit-syslog-bootstrap
+  namespace: opensearch
+  labels:
+    app.kubernetes.io/name: fluent-bit-syslog
+    app.kubernetes.io/component: bootstrap
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          env:
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: username
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-admin-secret
+                  key: password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              OS_URL="https://opensearch-cluster-master.opensearch.svc.cluster.local:9200"
+              OSD_URL="http://opensearch-dashboards.opensearch.svc.cluster.local:5601"
+              AUTH="${OPENSEARCH_USERNAME}:${OPENSEARCH_PASSWORD}"
+
+              echo "=== 1. Check syslog-* indices and count ==="
+              curl -sk -u "$AUTH" "${OS_URL}/_cat/indices/syslog-*?v"
+              echo
+              curl -sk -u "$AUTH" "${OS_URL}/syslog-*/_count"
+              echo
+
+              echo "=== 2. Check / Create ISM policy syslog-retention-30d ==="
+              HTTP_CODE=$(curl -sk -u "$AUTH" -o /tmp/ism_get.json -w "%{http_code}" \
+                "${OS_URL}/_plugins/_ism/policies/syslog-retention-30d")
+              if [ "$HTTP_CODE" = "200" ]; then
+                echo "ISM policy syslog-retention-30d already exists (HTTP 200)."
+              else
+                curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                  -X PUT "${OS_URL}/_plugins/_ism/policies/syslog-retention-30d" \
+                  -H "Content-Type: application/json" \
+                  -d '{
+                    "policy": {
+                      "description": "Retention policy for syslog-* indices: delete after 30 days",
+                      "default_state": "hot",
+                      "states": [
+                        {
+                          "name": "hot",
+                          "actions": [],
+                          "transitions": [
+                            {
+                              "state_name": "delete",
+                              "conditions": {
+                                "min_index_age": "30d"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "delete",
+                          "actions": [
+                            {
+                              "delete": {}
+                            }
+                          ],
+                          "transitions": []
+                        }
+                      ],
+                      "ism_template": [
+                        {
+                          "index_patterns": ["syslog-*"],
+                          "priority": 100
+                        }
+                      ]
+                    }
+                  }'
+              fi
+
+              echo "=== 3. Attach ISM policy to existing syslog-* indices ==="
+              curl -sk -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OS_URL}/_plugins/_ism/add/syslog-*" \
+                -H "Content-Type: application/json" \
+                -d '{"policy_id": "syslog-retention-30d"}'
+
+              echo "=== 4. Create Index Pattern syslog-* in OpenSearch Dashboards (Global tenant) ==="
+              curl -s -u "$AUTH" -w "\nHTTP_STATUS=%{http_code}\n" \
+                -X POST "${OSD_URL}/api/saved_objects/index-pattern/syslog-pattern?overwrite=true" \
+                -H "osd-xsrf: true" \
+                -H "securitytenant: global" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "attributes": {
+                    "title": "syslog-*",
+                    "timeFieldName": "@timestamp"
+                  }
+                }'
+
+              echo "=== 5. Verify ISM policy status on syslog-* ==="
+              curl -sk -u "$AUTH" "${OS_URL}/_plugins/_ism/explain/syslog-*"
+              echo
+              echo "=== DONE ==="
